@@ -11,8 +11,8 @@ export async function handleInvite(req: Request) {
     const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: identity, error: authError } = await admin.auth.getUser(authorization.slice(7));
     if (authError || !identity.user) return reply(401, "UNAUTHORIZED");
-    const { data: actor, error: actorError } = await admin.from("profiles").select("role,tenant_id").eq("id", identity.user.id).single();
-    if (actorError || actor?.role !== "ADMIN") return reply(403, "FORBIDDEN");
+    const { data: actor, error: actorError } = await admin.from("profiles").select("role,tenant_id,is_active").eq("id", identity.user.id).single();
+    if (actorError || actor?.role !== "ADMIN" || !actor.is_active) return reply(403, "FORBIDDEN");
     const body = await req.json();
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     const name = typeof body.name === "string" ? body.name.trim() : "";

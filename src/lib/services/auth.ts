@@ -23,6 +23,7 @@ export const authService = {
       .from('profiles')
       .select('*')
       .eq('id', userId)
-      .single();
+      // Sin fila y sin error: la base oculta el perfil a las cuentas desactivadas.
+      .maybeSingle();
   }
 };

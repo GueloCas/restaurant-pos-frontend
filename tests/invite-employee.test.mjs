@@ -9,7 +9,7 @@ const source = readFileSync(new URL('../supabase/functions/invite-employee/index
   .replace('Deno.serve(handleInvite);', '');
 const { outputText } = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } });
 
-function handler({ authenticated = true, role = 'ADMIN', inviteError = null, profileError = null } = {}) {
+function handler({ authenticated = true, role = 'ADMIN', isActive = true, inviteError = null, profileError = null } = {}) {
   const calls = [];
   const admin = {
     auth: {
@@ -17,7 +17,11 @@ function handler({ authenticated = true, role = 'ADMIN', inviteError = null, pro
       admin: { inviteUserByEmail: async (...args) => { calls.push(['invite', ...args]); return { data: { user: { id: 'new-user' } }, error: inviteError }; } },
     },
     from: () => ({
-      select: () => ({ eq: () => ({ single: async () => ({ data: { role, tenant_id: 'server-tenant' }, error: null }) }) }),
+      select: columns => ({ eq: () => ({ single: async () => {
+        // Like PostgREST, return only the requested columns.
+        const row = { role, tenant_id: 'server-tenant', is_active: isActive };
+        return { data: Object.fromEntries(columns.split(',').map(column => [column, row[column]])), error: null };
+      } }) }),
       insert: async row => { calls.push(['profile', row]); return { error: profileError }; },
     }),
   };
@@ -35,6 +39,13 @@ test('invitation denies unauthenticated users and non-admin staff before sending
     assert.ok([401, 403].includes((await run(request(valid))).status));
     assert.equal(calls.length, 0);
   }
+});
+test('invitation denies a deactivated administrator before sending', async () => {
+  const { run, calls } = handler({ isActive: false });
+  const response = await run(request(valid));
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).code, 'FORBIDDEN');
+  assert.equal(calls.length, 0);
 });
 test('invitation validates input before sending', async () => {
   for (const body of [{ ...valid, email: 'bad' }, { ...valid, name: ' ' }, { ...valid, role: 'OWNER' }]) {

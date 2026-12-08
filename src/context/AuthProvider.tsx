@@ -29,7 +29,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         if (!current()) return;
         if (error) throw error;
         if (!isProfile(data, nextSession.user.id)) {
-          setAuthError('Tu cuenta no tiene un perfil válido asociado a un restaurante. Contacta al administrador.');
+          setAuthError('Tu cuenta está desactivada o no tiene un restaurante asignado. Pide a un administrador de tu restaurante que revise tu acceso.');
           return;
         }
         setProfile(data);
