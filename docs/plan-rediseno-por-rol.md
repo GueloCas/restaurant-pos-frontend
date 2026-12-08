@@ -318,7 +318,22 @@ nada visible para el usuario.
    - crear `.env.example` sin valores reales;
    - decidir con el usuario si se limpia el historial antes de subirlo al repo nuevo, o si se rota la clave
      publishable.
-10. **Repositorio nuevo en GitHub** (último paso de la fase, cuando todo lo anterior esté listo):
+10. **Supabase local para desarrollo** (el proyecto en la nube queda como producción):
+   - `supabase/config.jsonc` (de `npx supabase init`), `supabase/seed.sql` con datos de prueba y la CLI
+     `supabase` como dependencia de desarrollo. Requiere Docker Desktop abierto.
+   - `npm run db:start` levanta la base local (API 54321, Postgres 54322, Studio 54323, correos de prueba en
+     Mailpit 54324); `npm run db:reset` la reconstruye desde `supabase/migrations/` y carga `seed.sql`;
+     `npm run db:status` muestra la URL y la clave; `npm run db:test` corre las pruebas de `supabase/tests/`
+     (cada una en una transacción que se deshace); `npm run db:stop` la detiene.
+   - Variables: `.env.development.local` (local, lo usa `npm run dev`) y `.env` (producción, lo usan
+     `npm run build` y `npm run dev:prod`). Ambos ignorados; la plantilla es `.env.example`.
+   - Flujo de un cambio de esquema: migración nueva → `npm run db:reset` y probar en local → con la
+     confirmación del usuario, `npx supabase db push --linked` a producción → advisors → regenerar tipos.
+   - Antes del primer `db push`: reparar el historial de producción (requiere confirmación del usuario), porque
+     las 19 migraciones antiguas se consolidaron en `20261208020000_baseline_schema.sql`:
+     `npx supabase migration repair --linked --status reverted <las 19 versiones de supabase/history/>` y
+     `npx supabase migration repair --linked --status applied 20261208020000`.
+11. **Repositorio nuevo en GitHub** (último paso de la fase, cuando todo lo anterior esté listo):
    - Revisar que no se suba nada sensible: `.env` sigue ignorado y no hay credenciales en `supabase/` ni en
      las migraciones.
    - El usuario crea el repositorio (privado) e inicia sesión en `gh` (`gh auth login`). Esto no lo hace la
@@ -326,7 +341,7 @@ nada visible para el usuario.
    - Cambiar `origin` al repo nuevo, subir `main` con su historial y proteger `main`.
    - Agregar CI (GitHub Actions: `npm ci`, `npm run lint`, `npm test`, `npm run build`).
    - Desde aquí cada fase trabaja con su rama y su PR hacia `main`.
-11. Desplegar de nuevo la Edge Function `invite-employee` si la versión publicada no tiene el chequeo de
+12. Desplegar de nuevo la Edge Function `invite-employee` si la versión publicada no tiene el chequeo de
     `is_active` (requiere la confirmación del usuario).
 
 **Fuera de alcance:** cambiar rutas o layouts, o rediseñar pantallas.
@@ -616,8 +631,13 @@ quedan clases de color sueltas fuera de los tokens.
 
 ## 8. Datos y cuentas de prueba
 
-- **El proyecto de Supabase es uno solo** y el restaurante "Restaurante Piloto" se usa para pruebas.
-- **Se necesitan tres cuentas**, una por rol: admin, mesero y cajero.
+- **Desarrollo en Supabase local:** `supabase/seed.sql` crea "Restaurante Piloto (local)" con cuentas
+  `admin@piloto.test`, `mesero@piloto.test` y `cajero@piloto.test`, y un segundo restaurante
+  (`admin@otro.test`) para probar el aislamiento entre locales. La contraseña de estas cuentas locales está en
+  `seed.sql`; solo existen en el Docker del equipo y no sirven en producción. Ahí sí se pueden crear y borrar
+  datos libremente (`npm run db:reset` deja todo como al inicio).
+- **En producción** el restaurante "Restaurante Piloto" se usa para pruebas finales.
+- **En producción se necesitan tres cuentas**, una por rol: admin, mesero y cajero.
   - Las contraseñas **no** van al repositorio. Se guardan en el gestor de contraseñas del usuario.
   - Sí se puede anotar en `.env.example.local` (ignorado por git, patrón `*.local`) qué correo corresponde a
     cada rol.
@@ -665,12 +685,19 @@ Las fases 0, 1 y 2 van en serie.
 _(Cada sesión agrega aquí los cambios que afectan a otras fases.)_
 
 **Fase 0 (2026-12-08)**
-- `supabase/migrations/` tiene las 19 migraciones registradas en Supabase, copiadas de `database/` y verificadas
-  por md5 contra `supabase_migrations.schema_migrations`. **Falta el esquema base** (tablas, RLS y funciones
-  creadas el 2026-09-25, antes de la primera migración), así que todavía no se puede reconstruir la base desde
-  cero. Para completarlo, el usuario corre `npx supabase login`, `npx supabase link --project-ref <ref>` y
-  `npx supabase db dump -f supabase/migrations/20260925000000_baseline.sql` (requiere la contraseña de la base,
-  que la sesión no maneja).
+- Esquema versionado: `supabase/migrations/20261208020000_baseline_schema.sql` es un volcado completo de
+  `public` y `private` de producción (sin datos) y reemplaza a las 19 migraciones antiguas, que quedan como
+  referencia en `supabase/history/` (no se aplican). Las migraciones nuevas van en `supabase/migrations/` con
+  fecha posterior. Falta reparar el historial de producción antes del primer `db push` (ver paso 10).
+- El volcado no traía los `REVOKE` de producción (pg_dump compara con los permisos por defecto de Postgres, no
+  con los de Supabase), así que en local `anon` y `authenticated` quedaban con todos los permisos. Se agregó un
+  `REVOKE ALL` antes de los `GRANT` del baseline; los permisos de tablas, columnas y funciones quedaron iguales
+  a producción (comparados con md5). Si se vuelve a generar un volcado, hay que repetir ese bloque.
+- Las 15 pruebas SQL pasan en local (`npm run db:test`). Cuatro estaban desactualizadas desde
+  `shared_cash_shifts` y `record_payment_refunds` (cobrar exige turno abierto; la devolución va por
+  `refund_payment`) y se ajustaron.
+- Supabase local con `supabase/seed.sql` (cuentas `*@piloto.test`); `npm run dev` apunta a local y
+  `npm run dev:prod` a producción.
 - Pruebas SQL en `supabase/tests/` y reversiones en `supabase/rollbacks/`. `database/` queda como archivo local.
 - Cliente tipado: `createClient<Database>()` con `src/lib/database.types.ts`. Para las RPC `jsonb` se usa
   `jsonObject()` y para los argumentos que aceptan `null`, `nullableArg()` (`src/lib/rpc.ts`).

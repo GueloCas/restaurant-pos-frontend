@@ -15,6 +15,9 @@ asignada. Si cambias algo que afecta a otra fase, anótalo en "Notas entre fases
 
 - `npm run dev` · `npm run lint` · `npm test` · `npm run build` (incluye `tsc -b`).
 - Antes de terminar una tarea: `npm run lint && npm test && npm run build` en verde.
+  Si tocaste SQL: también `npm run db:reset && npm run db:test` (requiere Docker y `npm run db:start`).
+- Base local: `npm run db:start` · `db:stop` · `db:reset` · `db:status` · `db:test`. `npm run dev` usa la base
+  local (`.env.development.local`); `npm run dev:prod`, la de producción (`.env`).
 
 ## Convenciones de código
 
@@ -39,14 +42,23 @@ asignada. Si cambias algo que afecta a otra fase, anótalo en "Notas entre fases
 
 - Cada cambio de esquema es una migración nueva en `supabase/migrations/<timestamp>_<nombre>.sql`, con su prueba
   en `supabase/tests/test_<nombre>.sql` y, si aplica, su reversión en `supabase/rollbacks/`.
-- Aplicar migraciones al proyecto **solo con confirmación explícita del usuario**. Después: revisar los advisors
-  de seguridad y regenerar `src/lib/database.types.ts` (tipos de `public`).
+- Dos entornos: **local** (Docker, `npm run db:start`, lo usa `npm run dev` vía `.env.development.local`) y
+  **producción** (proyecto en la nube, `.env`, `npm run build` y `npm run dev:prod`).
+- Flujo: migración nueva → `npm run db:reset` (reconstruye local desde `supabase/migrations/` + `seed.sql`) y
+  probar en local → aplicar a producción (`npx supabase db push --linked`) **solo con confirmación explícita del
+  usuario**. Después: revisar los advisors de seguridad y regenerar `src/lib/database.types.ts` (tipos de
+  `public`).
+- Pruebas SQL: `npm run db:test` (base local; `npm run db:test -- <filtro>` para una sola).
+- `20261208020000_baseline_schema.sql` es el esquema base; `supabase/history/` guarda las migraciones antiguas
+  como referencia y no se aplica. No editar migraciones ya aplicadas en producción.
 - Funciones nuevas: `set search_path = ''`, nombres calificados (`public.`, `private.`), `revoke` de `public` en
   las internas. Las de lectura respetan RLS (`security invoker`) salvo que se justifique `security definer`.
 - `database/` (ignorado por git) es el archivo histórico local de SQL; lo nuevo va siempre en `supabase/`.
 
 ## Cuentas y datos de prueba
 
-- Restaurante de pruebas: "Restaurante Piloto". Nunca crear cuentas, fijar contraseñas ni guardarlas en el repo;
+- En local, `supabase/seed.sql` crea "Restaurante Piloto (local)" con `admin@piloto.test`, `mesero@piloto.test`,
+  `cajero@piloto.test` y otro restaurante (`admin@otro.test`); los datos locales se pueden modificar libremente.
+- En producción, restaurante de pruebas: "Restaurante Piloto". Nunca crear cuentas, fijar contraseñas ni guardarlas en el repo;
   si falta una cuenta, pedirla al usuario.
 - No borrar ni editar registros de auditoría (`operation_events`).

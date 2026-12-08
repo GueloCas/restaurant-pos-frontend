@@ -10,28 +10,40 @@ React 19 · TypeScript · Vite · Tailwind CSS 4 · React Router 7 · Supabase (
 
 ## Empezar
 
-1. Copia `.env.example` a `.env` y completa la URL y la clave *publishable* del proyecto de Supabase.
-2. Instala y levanta el entorno de desarrollo:
+Hay dos entornos de Supabase: **local** (Docker, para desarrollar) y **producción** (el proyecto en la nube).
 
-   ```sh
-   npm install
-   npm run dev
-   ```
+1. Instala dependencias: `npm install`.
+2. Abre Docker Desktop y levanta la base local: `npm run db:start` (la primera vez descarga las imágenes).
+   Se crea desde `supabase/migrations/` y carga `supabase/seed.sql` con un restaurante y cuentas de prueba.
+3. Crea `.env.development.local` con la URL y la clave *Publishable* que muestra `npm run db:status`
+   (ver `.env.example`).
+4. `npm run dev` y entra con `admin@piloto.test`, `mesero@piloto.test` o `cajero@piloto.test` (la contraseña
+   local está en `supabase/seed.sql`).
+
+Para producción, copia `.env.example` a `.env` con los valores del proyecto en la nube. Lo usan
+`npm run build` y `npm run dev:prod`.
 
 ## Comandos
 
 | Comando | Qué hace |
 |---|---|
-| `npm run dev` | Servidor de desarrollo (http://localhost:5173) |
+| `npm run dev` | Servidor de desarrollo contra la base local (http://localhost:5173) |
+| `npm run dev:prod` | Servidor de desarrollo contra producción |
 | `npm run lint` | ESLint |
 | `npm test` | Pruebas con `node --test` (`tests/`) |
 | `npm run build` | Revisión de tipos y build de producción |
+| `npm run db:start` / `db:stop` | Levanta o detiene Supabase local |
+| `npm run db:reset` | Reconstruye la base local desde las migraciones y el seed |
+| `npm run db:status` | URL, claves y puertos de la base local (Studio en http://127.0.0.1:54323) |
+| `npm run db:test` | Pruebas SQL de `supabase/tests/` contra la base local |
 
 ## Estructura
 
 - `src/features/<dominio>/`: `service.ts` (Supabase), `model.ts` (lógica pura, probada) y componentes.
 - `src/components/ui/`: primitivas compartidas (botones, tarjetas, estados).
 - `src/lib/`: cliente de Supabase, tipos generados, permisos, formatos y hooks.
-- `supabase/migrations/`: esquema versionado. `supabase/tests/`: pruebas SQL. `supabase/rollbacks/`: reversiones.
+- `supabase/migrations/`: esquema versionado (base + cambios). `supabase/seed.sql`: datos locales.
+  `supabase/tests/`: pruebas SQL. `supabase/rollbacks/`: reversiones. `supabase/history/`: migraciones antiguas, solo
+  referencia.
 - `supabase/functions/`: Edge Functions.
 - `docs/`: documentación, incluido el plan de rediseño por rol (`docs/plan-rediseno-por-rol.md`).

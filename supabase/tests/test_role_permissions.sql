@@ -75,6 +75,7 @@ begin
   report:=report||jsonb_build_array('waiter cannot cancel sent lines');
 
   perform set_config('request.jwt.claim.sub',c::text,true);
+  perform public.open_cash_shift(gen_random_uuid(),0); -- desde shared_cash_shifts, cobrar exige un turno abierto
   perform set_config('request.jwt.claims',jsonb_build_object('sub',c,'role','authenticated')::text,true);
   update public.order_items set quantity=2 where id=line2;
   get diagnostics n=row_count;
@@ -120,8 +121,11 @@ begin
   get diagnostics n=row_count;
   if n<>0 then raise exception 'FAIL closed order edited'; end if;
   report:=report||jsonb_build_array('cashier charges/closes; closed order is immutable');
-  update public.payments set status='REFUNDED' where order_id=o2;
-  get diagnostics n=row_count;
+  -- Desde record_payment_refunds, el trigger rechaza el cambio directo (REFUND_REASON_REQUIRED); antes, RLS dejaba 0 filas.
+  begin
+   update public.payments set status='REFUNDED' where order_id=o2;
+   get diagnostics n=row_count;
+  exception when raise_exception then n:=0; end;
   if n<>0 then raise exception 'FAIL cashier refund'; end if;
   report:=report||jsonb_build_array('cashier cannot refund');
   select count(*) into n from public.operation_events where tenant_id=t;
@@ -141,8 +145,9 @@ begin
   update public.products set price=120 where id=p;
   get diagnostics n=row_count;
   if n<>1 then raise exception 'FAIL admin catalog edit'; end if;
-  update public.payments set status='REFUNDED' where order_id=o2;
-  get diagnostics n=row_count;
+  -- Desde record_payment_refunds, la devolución se hace con refund_payment (motivo obligatorio), no con update directo.
+  perform public.refund_payment(x.id,'Devolución de prueba') from public.payments x where x.order_id=o2;
+  select count(*) into n from public.payments where order_id=o2 and status='REFUNDED';
   if n<>2 then raise exception 'FAIL admin refund'; end if;
   report:=report||jsonb_build_array('administrator changes catalog and refunds');
   begin

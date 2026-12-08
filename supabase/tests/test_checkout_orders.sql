@@ -19,6 +19,7 @@ begin
  if not blocked then raise exception 'FAIL request bill with pending items'; end if;
  report:=report||jsonb_build_array('bill request rejects unsent products');
  perform set_config('request.jwt.claim.sub',c::text,true);
+ perform public.open_cash_shift(gen_random_uuid(),0); -- desde shared_cash_shifts, cobrar exige un turno abierto
  blocked:=false;
  begin perform public.settle_order(o,payment,'CASH',20,250,200,0); exception when raise_exception then blocked:=true; end;
  if not blocked then raise exception 'FAIL payment with unsent products'; end if;

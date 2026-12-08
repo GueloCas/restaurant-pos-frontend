@@ -10,6 +10,7 @@ insert into public.categories(id,tenant_id,name,print_destination) values(cat,t,
 insert into public.products(id,tenant_id,category_id,name,price) values(p,t,cat,'Product',100);
 execute 'set local role authenticated';
 perform set_config('request.jwt.claim.sub',a::text,true);
+perform public.open_cash_shift(gen_random_uuid(),0); -- desde shared_cash_shifts, cobrar exige un turno abierto
 for n in 1..21 loop
 o:=public.open_table_order(tab); line:=gen_random_uuid();
 if n=1 then first_order:=o; end if;
