@@ -14,6 +14,12 @@ export async function openTableOrder(tableId: string): Promise<string> {
   if (typeof data !== 'string') throw new Error('Invalid order response');
   return data;
 }
+// The database guard stamps cancelled_at/cancelled_by, rejects orders with completed payments,
+// and the sync_table_status trigger frees the table.
+export async function cancelOrder(tenantId: string, orderId: string, reason: string) {
+  const { error } = await supabase.from('orders').update({ status: 'CANCELLED', cancellation_reason: reason.trim() }).eq('tenant_id', tenantId).eq('id', orderId).eq('status', 'OPEN').select('id').single();
+  if (error) throw error;
+}
 export async function fetchOrderEditor(tenantId: string, orderId: string, signal: AbortSignal) {
   const [catalog, lines, groups, modifiers, links, jobs] = await Promise.all([
     fetchCatalog(tenantId, signal),

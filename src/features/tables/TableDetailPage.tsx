@@ -11,6 +11,7 @@ import { requestBill } from '../payments/service';
 import { paymentError } from '../payments/model';
 import { ReconcileTable } from './ReconcileTable';
 import { OrderPrint } from '../printing/OrderPrint';
+import { CancelOrder } from '../orders/CancelOrder';
 
 type TableDetail = Awaited<ReturnType<typeof fetchTableDetail>>;
 const currency = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
@@ -82,6 +83,7 @@ function TableDetailContent({ tableId }: { tableId: string }) {
                 <p className="mt-3 text-sm text-muted">Agrega productos y envía los pendientes a cocina o barra. Las líneas enviadas conservan su contenido.</p>
                 {billError && <p role="alert" className="mt-4 text-sm text-danger">{billError}</p>}
                 {canEdit && hasPermission(profile?.role, 'requestBill') && <button type="button" disabled={requestingBill || detail.table.status === 'BILL_REQUESTED'} onClick={askForBill} className="mt-5 min-h-11 cursor-pointer rounded-xl border border-primary px-4 py-2 text-sm font-medium text-primary hover:bg-primary-soft disabled:opacity-50">{requestingBill ? 'Solicitando…' : detail.table.status === 'BILL_REQUESTED' ? 'Cuenta solicitada' : 'Solicitar cuenta'}</button>}
+                {tenantId && hasPermission(profile?.role, 'cancelOrders') && <div><CancelOrder key={order.id} tenantId={tenantId} orderId={order.id} tableNumber={detail.table.table_number} onCancelled={message => { setNotice(message); refresh(); }} /></div>}
               </> : <>
                 <p className="text-sm text-muted">Esta mesa no tiene un pedido abierto asociado.</p>
                 {detail.table.status !== 'AVAILABLE' && <p role="status" className="mt-4 rounded-xl bg-warning-soft p-4 text-sm text-warning">El estado de la mesa y sus pedidos no coinciden. Solicita al administrador que revise la mesa antes de iniciar un servicio.</p>}
