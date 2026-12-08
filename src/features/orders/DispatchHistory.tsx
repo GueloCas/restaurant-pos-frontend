@@ -1,11 +1,11 @@
 import type { PrintJob } from './service';
+import { time } from '../../lib/format';
 
 const jobLabels: Record<string, { label: string; color: string }> = {
   PENDING: { label: 'En cola', color: 'bg-warning-soft text-warning' },
   PRINTED: { label: 'Impreso', color: 'bg-primary-soft text-primary' },
   ERROR: { label: 'Error de impresión', color: 'bg-danger-soft text-danger' },
 };
-const time = new Intl.DateTimeFormat('es-CL', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Santiago' });
 
 export function DispatchHistory({ jobs }: { jobs: PrintJob[] }) {
   return (

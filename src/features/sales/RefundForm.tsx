@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { refundPayment } from './service';
 import { shiftError } from '../shifts/model';
+import { money } from '../../lib/format';
 
 export function RefundForm({ paymentId, amount, onCancel, onSaved, onBusy }: { paymentId: string; amount: number; onCancel: () => void; onSaved: () => void; onBusy: (value: boolean) => void }) {
   const [reason, setReason] = useState('');
@@ -20,7 +21,7 @@ export function RefundForm({ paymentId, amount, onCancel, onSaved, onBusy }: { p
   }
   return <form onSubmit={submit} className="mt-5 space-y-4 rounded-xl border border-warning/30 bg-warning-soft p-4">
     <h4 className="font-semibold">Registrar devolución completa</h4>
-    <p className="text-sm">Importe: {new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' }).format(amount)}. Este registro no realiza movimientos bancarios y no se puede deshacer desde la aplicación.</p>
+    <p className="text-sm">Importe: {money.format(amount)}. Este registro no realiza movimientos bancarios y no se puede deshacer desde la aplicación.</p>
     <label className="block text-sm">Motivo<textarea autoFocus required minLength={3} maxLength={500} disabled={busy} value={reason} onChange={event => setReason(event.target.value)} className="mt-2 w-full rounded-xl border border-border bg-surface p-3" /></label>
     <label className="flex items-start gap-3 text-sm"><input type="checkbox" required disabled={busy} checked={confirmed} onChange={event => setConfirmed(event.target.checked)} className="mt-1" />Confirmo que el importe ya fue devuelto al cliente.</label>
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}

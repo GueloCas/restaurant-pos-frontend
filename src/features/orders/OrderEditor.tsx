@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { addOrderItem, changeQuantity, fetchOrderEditor, removePendingItem, sendOrderItems, markItemServed } from './service';
 import { DispatchHistory } from './DispatchHistory';
+import { money } from '../../lib/format';
 
-const money = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
 type EditorData = Awaited<ReturnType<typeof fetchOrderEditor>>;
 
 export function OrderEditor({ tenantId, orderId, canEdit, onChanged }: { tenantId: string; orderId: string; canEdit: boolean; onChanged: (message?: string) => void }) {

@@ -1,4 +1,5 @@
 import { supabase } from '../../lib/supabase';
+import { jsonObject } from '../../lib/rpc';
 
 export interface Sale {
   id: string; order_id: string; amount: number; payment_method: string;
@@ -14,17 +15,20 @@ export interface SaleDetail {
 export async function fetchSales(from: string, to: string, page: number, signal: AbortSignal): Promise<SalesHistory> {
   const { data, error } = await supabase.rpc('sales_history', { p_from: from, p_to: to, p_page: page }).abortSignal(signal);
   if (error) throw error;
-  if (!data || !Array.isArray(data.rows)) throw new Error('Invalid sales response');
-  return data;
+  const history = jsonObject(data);
+  if (!history || !Array.isArray(history.rows)) throw new Error('Invalid sales response');
+  return history as unknown as SalesHistory;
 }
 export async function fetchSaleDetail(orderId: string, signal: AbortSignal): Promise<SaleDetail> {
   const { data, error } = await supabase.rpc('sale_order_detail', { p_order_id: orderId }).abortSignal(signal);
   if (error) throw error;
-  if (!data || !Array.isArray(data.items) || !Array.isArray(data.payments)) throw new Error('Invalid sale detail');
-  const paymentIds = (data as SaleDetail).payments.map(payment => payment.id);
+  const raw = jsonObject(data);
+  if (!raw || !Array.isArray(raw.items) || !Array.isArray(raw.payments)) throw new Error('Invalid sale detail');
+  const detail = raw as unknown as Omit<SaleDetail, 'refunds'>;
+  const paymentIds = detail.payments.map(payment => payment.id);
   const refunds = paymentIds.length ? await supabase.from('payment_refunds').select('payment_id,reason,created_at').in('payment_id', paymentIds).abortSignal(signal) : { data: [], error: null };
   if (refunds.error) throw refunds.error;
-  return { ...data, refunds: refunds.data ?? [] };
+  return { ...detail, refunds: refunds.data ?? [] };
 }
 
 export async function refundPayment(paymentId: string, reason: string) {

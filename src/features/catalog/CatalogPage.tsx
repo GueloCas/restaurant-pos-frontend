@@ -7,8 +7,8 @@ import { CategoryForm } from './CategoryForm';
 import { catalogError } from './model';
 import { Link } from 'react-router-dom';
 import { ProductGroupsForm } from '../modifiers/ProductGroupsForm';
+import { money as currency } from '../../lib/format';
 
-const currency = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
 const normalize = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es-CL');
 
 export function CatalogPage() {

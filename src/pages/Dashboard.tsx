@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/auth-context';
 import { hasPermission, roleLabels, type Permission } from '../lib/permissions';
+import { longDate } from '../lib/format';
 
 const modules = [
   { number: '01', title: 'Mesas', description: 'Consulta las mesas y solicita la cuenta.', permission: 'viewTables' },
@@ -26,7 +27,7 @@ export const Dashboard = () => {
   const name = profile?.full_name?.trim() || user?.email || 'Tu cuenta';
   const visibleModules = modules.filter(module => hasPermission(profile?.role, module.permission));
   const visibleCapabilities = capabilities.filter(item => hasPermission(profile?.role, item.permission));
-  const date = new Intl.DateTimeFormat('es-CL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Santiago' }).format(new Date());
+  const date = longDate.format(new Date());
 
   return (<>
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">

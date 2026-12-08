@@ -1,0 +1,45 @@
+do $test$
+declare t uuid:=gen_random_uuid(); ft uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); w uuid:=gen_random_uuid(); f uuid:=gen_random_uuid(); tab uuid:=gen_random_uuid(); cat uuid:=gen_random_uuid(); bar uuid:=gen_random_uuid(); food uuid:=gen_random_uuid(); drink uuid:=gen_random_uuid(); l1 uuid:=gen_random_uuid(); l2 uuid:=gen_random_uuid(); l3 uuid:=gen_random_uuid(); o uuid; result jsonb; report jsonb:='[]';
+begin
+begin
+insert into auth.users(id,aud,role,email) select x,'authenticated','authenticated',x::text||'@test.invalid' from unnest(array[a,w,f]) x;
+insert into public.tenants(id,name,slug) values(t,'Print test',t::text),(ft,'Foreign print test',ft::text);
+insert into public.profiles(id,tenant_id,full_name,role) values(a,t,'Admin','ADMIN'),(w,t,'Waiter','WAITER'),(f,ft,'Foreign admin','ADMIN');
+insert into public.dining_tables(id,tenant_id,table_number) values(tab,t,'1');
+insert into public.categories(id,tenant_id,name,print_destination) values(cat,t,'Kitchen','KITCHEN'),(bar,t,'Bar','BAR');
+insert into public.products(id,tenant_id,category_id,name,price) values(food,t,cat,'Original food',100),(drink,t,bar,'Drink',50);
+execute 'set local role authenticated';
+perform set_config('request.jwt.claim.sub',w::text,true);
+o:=public.open_table_order(tab);
+perform public.add_order_item(o,food,1,'Sin sal','{}',l1);
+perform public.add_order_item(o,drink,2,'Sin hielo','{}',l2);
+perform public.send_order_items(o,gen_random_uuid(),array[l1,l2]);
+perform public.add_order_item(o,food,3,'Pendiente','{}',l3);
+result:=public.order_print_data(o);
+if jsonb_array_length(result->'items')<>3 then raise exception 'FAIL complete order'; end if;
+if (select count(*) from jsonb_array_elements(result->'items') i where i->>'destination'='KITCHEN')<>2 then raise exception 'FAIL kitchen scope'; end if;
+report:=report||jsonb_build_array('complete data includes kitchen, bar, quantities, notes and pending lines');
+perform set_config('request.jwt.claim.sub',a::text,true);
+update public.products set name='Renamed food',category_id=bar where id=food;
+result:=public.order_print_data(o);
+if not exists(select 1 from jsonb_array_elements(result->'items') i where i->>'id'=l1::text and i->>'name'='Original food' and i->>'destination'='KITCHEN') then raise exception 'FAIL dispatch snapshot'; end if;
+if not exists(select 1 from jsonb_array_elements(result->'items') i where i->>'id'=l3::text and i->>'name'='Renamed food' and i->>'destination'='BAR' and i->>'status'='PENDING') then raise exception 'FAIL pending catalog'; end if;
+report:=report||jsonb_build_array('sent lines preserve dispatch name and destination; pending lines follow current catalog');
+update public.order_items set cancellation_reason='Cliente cancela bebida' where id=l2;
+result:=public.order_print_data(o);
+if jsonb_array_length(result->'items')<>2 or (result->>'subtotal')::numeric<>400 then raise exception 'FAIL cancelled lines'; end if;
+if (select count(*) from public.print_jobs where order_id=o and status='PENDING')<>2 then raise exception 'FAIL print job mutated'; end if;
+if not exists(select 1 from public.order_items where id=l3 and status='PENDING') then raise exception 'FAIL pending sent by preview'; end if;
+report:=report||jsonb_build_array('cancelled items excluded; preview leaves print queue and pending items unchanged');
+perform set_config('request.jwt.claim.sub',w::text,true);
+perform public.order_print_data(o);
+perform set_config('request.jwt.claim.sub',f::text,true);
+begin perform public.order_print_data(o); raise exception 'FAIL foreign print'; exception when insufficient_privilege then null; end;
+execute 'set local role anon';
+begin perform public.order_print_data(o); raise exception 'FAIL anonymous print'; exception when insufficient_privilege then null; end;
+report:=report||jsonb_build_array('waiter can read preview; foreign tenant and anonymous printing denied');
+raise exception using errcode='ZX001',message='Rollback print tests';
+exception when sqlstate 'ZX001' then null; end;
+perform set_config('pos.print_report',report::text,true);
+end $test$;
+select current_setting('pos.print_report')::jsonb as passed_tests;

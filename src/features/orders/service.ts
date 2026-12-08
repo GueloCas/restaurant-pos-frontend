@@ -1,5 +1,6 @@
 import { supabase } from '../../lib/supabase';
 import { fetchCatalog } from '../catalog/service';
+import { jsonObject } from '../../lib/rpc';
 
 export interface OrderLine { id: string; product_id: string; quantity: number; unit_price: number; notes: string | null; status: string; cancelled_at: string | null }
 export interface Extra { id: string; order_item_id: string; name: string; extra_price: number }
@@ -39,7 +40,8 @@ export async function fetchOrderEditor(tenantId: string, orderId: string, signal
 export async function sendOrderItems(orderId: string, requestId: string, itemIds: string[]) {
   const { data, error } = await supabase.rpc('send_order_items', { p_order_id: orderId, p_request_id: requestId, p_item_ids: itemIds });
   if (error) throw error;
-  if (!data || typeof data.item_count !== 'number' || !Array.isArray(data.jobs)) throw new Error('Invalid dispatch response');
+  const result = jsonObject(data);
+  if (!result || typeof result.item_count !== 'number' || !Array.isArray(result.jobs)) throw new Error('Invalid dispatch response');
 }
 
 export async function markItemServed(tenantId: string, orderId: string, itemId: string) {

@@ -1,26 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/auth-context';
 import { fetchCashier, methods } from './service';
 import { ShiftPanel } from '../shifts/ShiftPanel';
+import { money, dayMonthTime as date } from '../../lib/format';
+import { useResource } from '../../lib/useResource';
 
-const money = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
-const date = new Intl.DateTimeFormat('es-CL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Santiago' });
 export function CashierPage() {
   const { profile } = useAuth();
-  const [data, setData] = useState<Awaited<ReturnType<typeof fetchCashier>> | null>(null);
-  const [error, setError] = useState(false);
-  const [reload, setReload] = useState(0);
-  const tenantId = profile?.tenant_id;
-  useEffect(() => {
-    if (!tenantId) return;
-    const controller = new AbortController();
-    void fetchCashier(tenantId, controller.signal).then(result => { if (!controller.signal.aborted) setData(result); }).catch(() => { if (!controller.signal.aborted) setError(true); });
-    return () => controller.abort();
-  }, [tenantId, reload]);
-  const refresh = () => { setData(null); setError(false); setReload(value => value + 1); };
+  const cashier = useResource(profile?.tenant_id ?? null, (signal, tenantId) => fetchCashier(tenantId, signal));
+  const [panelKey, setPanelKey] = useState(0);
+  const data = cashier.loading ? null : cashier.data;
+  const error = !cashier.loading && cashier.error !== null;
+  const refresh = () => { cashier.reload(); setPanelKey(value => value + 1); };
   return <>
-    <ShiftPanel key={reload} onChanged={refresh} />
+    <ShiftPanel key={panelKey} onChanged={refresh} />
     <Link to="/ventas" className="mb-5 inline-flex min-h-11 items-center text-sm font-semibold text-primary">Ver historial de ventas →</Link>
     <div className="mb-8 flex flex-wrap items-end justify-between gap-4"><div><p className="mb-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">Cobros y pagos</p><h1 className="m-0 text-3xl tracking-tight sm:text-4xl">Caja</h1><p className="mt-3 text-sm text-muted">Selecciona una mesa para revisar su cuenta y registrar el pago.</p></div><button type="button" disabled={!data && !error} onClick={refresh} className="min-h-11 cursor-pointer rounded-xl border border-border bg-surface px-4 py-2 text-sm disabled:opacity-50">Actualizar caja</button></div>
     {error ? <section role="alert" className="rounded-2xl border border-border bg-surface p-8"><p className="mb-4 text-sm text-danger">No pudimos cargar las cuentas y los pagos.</p><button type="button" onClick={refresh} className="min-h-11 cursor-pointer rounded-xl bg-primary px-4 py-2 text-sm text-white">Reintentar</button></section>

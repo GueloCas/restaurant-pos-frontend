@@ -1,75 +1,49 @@
-# React + TypeScript + Vite
+# restaurant-pos
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Punto de venta para restaurantes: salón y mesas, pedidos con envío a cocina y barra, cobro, turnos de caja,
+ventas, carta y equipo. Cada restaurante ve solo sus datos y cada rol (administrador, mesero, cajero) solo lo
+que le corresponde.
 
-Currently, two official plugins are available:
+## Stack
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+React 19 · TypeScript · Vite · Tailwind CSS 4 · React Router 7 · Supabase (Auth, Postgres con RLS, RPC, Edge Functions).
 
-## React Compiler
+## Empezar
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Hay dos entornos de Supabase: **local** (Docker, para desarrollar) y **producción** (el proyecto en la nube).
 
-## Expanding the ESLint configuration
+1. Instala dependencias: `npm install`.
+2. Abre Docker Desktop y levanta la base local: `npm run db:start` (la primera vez descarga las imágenes).
+   Se crea desde `supabase/migrations/` y carga `supabase/seed.sql` con un restaurante y cuentas de prueba.
+3. Crea `.env.development.local` con la URL y la clave *Publishable* que muestra `npm run db:status`
+   (ver `.env.example`).
+4. `npm run dev` y entra con `admin@piloto.test`, `mesero@piloto.test` o `cajero@piloto.test` (la contraseña
+   local está en `supabase/seed.sql`).
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+Para producción, copia `.env.example` a `.env` con los valores del proyecto en la nube. Lo usan
+`npm run build` y `npm run dev:prod`.
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+## Comandos
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+| Comando | Qué hace |
+|---|---|
+| `npm run dev` | Servidor de desarrollo contra la base local (http://localhost:5173) |
+| `npm run dev:prod` | Servidor de desarrollo contra producción |
+| `npm run lint` | ESLint |
+| `npm test` | Pruebas con `node --test` (`tests/`) |
+| `npm run build` | Revisión de tipos y build de producción |
+| `npm run db:start` / `db:stop` | Levanta o detiene Supabase local |
+| `npm run db:reset` | Reconstruye la base local desde las migraciones y el seed |
+| `npm run db:status` | URL, claves y puertos de la base local (Studio en http://127.0.0.1:54323) |
+| `npm run db:test` | Pruebas SQL de `supabase/tests/` contra la base local |
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## Estructura
 
-```
-
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
-```
+- `src/features/<dominio>/`: `service.ts` (Supabase), `model.ts` (lógica pura, probada) y componentes.
+- `src/components/ui/`: primitivas compartidas (botones, tarjetas, estados).
+- `src/lib/`: cliente de Supabase, tipos generados, permisos, formatos y hooks.
+- `supabase/migrations/`: esquema versionado (base + cambios). `supabase/seed.sql`: datos locales.
+  `supabase/tests/`: pruebas SQL. `supabase/rollbacks/`: reversiones. `supabase/history/`: migraciones antiguas, solo
+  referencia.
+- `supabase/functions/`: Edge Functions.
+- `docs/`: documentación, incluido el plan de rediseño por rol (`docs/plan-rediseno-por-rol.md`).
