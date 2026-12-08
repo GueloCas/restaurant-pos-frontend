@@ -1,0 +1,665 @@
+# Plan: rediseño por rol (Admin · Mesero · Cajero)
+
+> Documento de contexto compartido. Cada sesión de desarrollo debe leerlo completo antes de empezar
+> y trabajar **solo** en la fase que se le asignó. Si una decisión cambia, se actualiza aquí.
+>
+> Última actualización: 2026-12-08 · Estado: **plan aprobado en estructura, sin desarrollo iniciado**
+>
+> **Regla del repo:** no se crean archivos `.md` en la raíz. La documentación va en `docs/` (versionada) y las
+> instrucciones para Claude en `.claude/CLAUDE.md`.
+
+---
+
+## 1. Objetivo
+
+Hoy la app es una sola interfaz para los tres roles: el mismo layout, la misma barra de navegación y el mismo
+dashboard estático; solo se esconden pestañas según permisos. El objetivo es dividirla en **tres espacios de
+trabajo**, cada uno diseñado para la tarea y el dispositivo de su rol:
+
+| Espacio | Para | Dispositivo | Navegación | Inicio |
+|---|---|---|---|---|
+| **Administración** (`/admin`) | Admin | Escritorio | Menú lateral | Resumen del día |
+| **Salón** (`/salon`) | Mesero (y admin, ver §3) | Celular, vertical | Barra inferior | Mis mesas |
+| **Caja** (`/caja`) | Cajero (y admin, ver §3) | Tablet o PC en el mesón | Menú lateral compacto | Cola de cobros |
+
+**Requisito clave:** el admin puede trabajar también como mesero y como cajero. Lo hace cambiando de espacio
+de trabajo, sin cerrar sesión (§3).
+
+**Lo que no cambia:** la autorización real vive en Supabase (RLS, triggers y RPC). El frontend solo decide qué
+se muestra. Ninguna fase debe relajar reglas de la base para que una pantalla funcione.
+
+---
+
+## 2. Lo que ya tenemos
+
+### Stack
+
+| Pieza | Versión / detalle |
+|---|---|
+| Lenguaje | TypeScript ~6.0 (`strict` vía `tsconfig.app.json`, `verbatimModuleSyntax`, `erasableSyntaxOnly`) |
+| UI | React 19.2, React DOM 19.2 |
+| Router | react-router-dom 7.18 (modo declarativo: `<Routes>`/`<Route>`, `lazy()` por página) |
+| Estilos | Tailwind CSS 4.3 (`@tailwindcss/vite`), tokens en `src/index.css` (`@theme`) |
+| Tipografía | Inter (Google Fonts en `index.html`) |
+| Build / dev | Vite 8.3, `@vitejs/plugin-react` |
+| Backend | Supabase (proyecto `restaurant-pos`, región sa-east-1, Postgres 17): Auth, RLS, RPC en `public`, funciones internas en `private`, Edge Function `invite-employee` |
+| Cliente | `@supabase/supabase-js` 2.109 (`src/lib/supabase.ts`, variables `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` en `.env`) |
+| Lint | ESLint 10 + typescript-eslint + react-hooks + react-refresh |
+| Pruebas | `node --test` sobre funciones puras (`tests/*.test.mjs` transpilan `model.ts` con `typescript`) |
+
+### Estructura de carpetas actual
+
+```
+src/
+  App.tsx, main.tsx, index.css (tokens), App.css (restos de la plantilla)
+  components/      Brand, Modal, ProtectedRoute
+  context/         AuthProvider, auth-context (user, profile, session)
+  layouts/         POSLayout (único layout para todos)
+  lib/             permissions.ts (roles y permisos de UI), supabase.ts, services/auth.ts
+  pages/           Home, Login, AcceptInvitation, Dashboard
+  routes/          PageRouter.tsx
+  features/<dominio>/
+    service.ts     llamadas a Supabase (select / rpc), con AbortSignal
+    model.ts       funciones puras: validaciones, mensajes de error → probadas en tests/
+    *.tsx          pantallas y componentes del dominio
+    dominios: catalog, modifiers, orders, payments, printing, sales, shifts, staff, tables
+supabase/functions/invite-employee/   Edge Function (versionada)
+tests/                                 node:test, una por dominio
+database/  (IGNORADO por git)          migraciones y pruebas SQL aplicadas a mano
+docs/                                  documentación del proyecto (este plan, propuestas, validación de la base)
+```
+
+### Convenciones que se mantienen
+
+- Cada dominio tiene `service.ts`, `model.ts` y sus componentes. La lógica pura va en `model.ts` y se prueba.
+- Las cargas usan `useEffect` + `AbortController`, ignoran respuestas después de abortar y muestran estados
+  de carga, error con "Reintentar" y vacío.
+- Las acciones usan un `useRef` como candado contra doble clic, más `disabled` y texto "…ando".
+- Los errores de la base se traducen a mensajes en español y nunca se muestra el texto crudo.
+- Formato CLP con `Intl.NumberFormat('es-CL', { currency: 'CLP', maximumFractionDigits: 0 })` y fechas en
+  `America/Santiago`.
+- Accesibilidad: `role="status"` / `role="alert"`, objetivos táctiles de al menos 44 px (`min-h-11`), `Modal`
+  sobre `<dialog>`.
+- Los textos de la interfaz van en español de Chile y tutean.
+
+### Backend existente que se reutiliza
+
+- **Tablas:** `tenants`, `profiles` (`is_active`), `dining_tables`, `categories` (`print_destination`),
+  `products`, `modifier_groups`, `modifiers`, `product_modifier_groups`, `orders`, `order_items`,
+  `order_item_modifiers`, `payments`, `payment_refunds`, `cash_shifts`, `cash_movements`, `print_jobs`,
+  `operation_events` (auditoría).
+- **RPC:** `open_table_order`, `add_order_item`, `send_order_items`, `request_order_bill`, `settle_order`,
+  `refund_payment`, `open_cash_shift`, `close_cash_shift`, `cash_shift_state`, `record_cash_movement`,
+  `sales_history`, `sale_order_detail`, `order_print_data`, `save_dining_table`, `reconcile_dining_table`,
+  `set_product_modifier_groups`, `set_staff_active`, `update_staff_profile`.
+- **Reglas que ya aplica la base:**
+  - `guard_changes`: totales calculados en el servidor; anular un pedido exige admin o cajero, un motivo y
+    que no tenga pagos.
+  - `sync_table_status`: el estado de la mesa sigue al pedido.
+  - `guard_item_dispatch`: los ítems se envían solo con `send_order_items`.
+- **RLS relevante para este plan:**
+  - `profiles`: mesero y cajero **solo leen su propio perfil**. No pueden ver nombres de compañeros.
+  - `operation_events`, `cash_shifts`: solo admin y cajero.
+  - `orders`: el mesero lee solo los pedidos `OPEN`.
+  - `tenants`: todos leen su restaurante y solo el admin lo edita.
+
+### Permisos de UI actuales (`src/lib/permissions.ts`)
+
+| Permiso | Admin | Mesero | Cajero |
+|---|:-:|:-:|:-:|
+| viewTables, createOrders, editOwnOrders, requestBill, viewCatalog | ✓ | ✓ | ✓ |
+| editOtherOrders, collectPayments, cancelOrders, cancelSentItems, viewSalesHistory, changeAvailability | ✓ | | ✓ |
+| manageCatalog, manageTables, refundPayments, manageStaff, manageRestaurant | ✓ | | |
+
+---
+
+## 3. Espacios de trabajo y modo del admin
+
+### Acceso por rol
+
+| Rol | Espacios permitidos | Espacio por defecto |
+|---|---|---|
+| ADMIN | admin, salon, caja | admin |
+| CASHIER | caja, salon *(decisión D1)* | caja |
+| WAITER | salon | salon |
+
+### Comportamiento
+
+- Al iniciar sesión se entra al último espacio usado. Se guarda en `localStorage` con la clave
+  `pos:workspace:<userId>` y, si ya no está permitido para el rol, se usa el espacio por defecto.
+- El selector de espacio aparece en la cabecera (o en el menú de cuenta) **solo si el rol tiene más de un
+  espacio**. Muestra el espacio activo con su nombre y color de acento.
+- Cuando el admin trabaja en Salón o Caja ve exactamente lo mismo que el mesero o el cajero, más las acciones
+  extra que su rol permite:
+  - En Salón: puede editar pedidos ajenos y anular.
+  - En Caja: puede hacer devoluciones.
+  Una etiqueta discreta, "Modo mesero" o "Modo caja", le recuerda dónde está.
+- Los pedidos que abre el admin desde Salón quedan con `waiter_id = admin`, así que "Mis mesas" funciona igual.
+- Las rutas de un espacio no permitido redirigen al inicio del espacio por defecto. No se muestra un "sin
+  acceso" en blanco.
+
+### Mapa de rutas
+
+```
+/                         landing (Home)
+/login, /aceptar-invitacion
+/inicio                   redirección según rol y último espacio (reemplaza /dashboard)
+
+/admin                    Resumen del día
+/admin/salon              Gestión de mesas (crear/editar/zonas, estado en vivo)
+/admin/carta              Productos  · pestañas: Productos | Categorías | Opciones y extras
+/admin/equipo             Empleados
+/admin/ventas             Ventas e informes · pestañas: Cobros | Cierres de caja | Anulaciones | Devoluciones
+/admin/configuracion      Datos del restaurante, destinos de impresión
+
+/salon                    Mis mesas
+/salon/mesas              Salón (cuadrícula de mesas)
+/salon/mesas/:tableId     Pedido de la mesa
+/salon/carta              Carta (solo consulta + disponibilidad)
+
+/caja                     Cola de cobros (+ barra de turno)
+/caja/cobro/:orderId      Cobro de un pedido
+/caja/turno               Turno: apertura, movimientos, cierre, cierres anteriores
+/caja/ventas              Ventas del turno abierto
+/caja/disponibilidad      Marcar productos agotados
+
+Redirecciones de rutas antiguas (mantener al menos una versión):
+/dashboard → /inicio · /mesas → /salon/mesas · /mesas/:id → /salon/mesas/:id
+/ventas → /admin/ventas o /caja/ventas · /catalogo → /admin/carta o /salon/carta
+/catalogo/opciones → /admin/carta?tab=opciones · /empleados → /admin/equipo
+```
+
+> Nota: `/caja` hoy existe y mezcla turno y cuentas. En la fase 4 pasa a ser la cola de cobros.
+
+---
+
+## 4. Lo que falta (brechas detectadas)
+
+### Infraestructura y proceso
+1. **Las migraciones no están versionadas.** `database/` está en `.gitignore` y los SQL se aplican a mano.
+   Una sesión en otro worktree no puede ver ni reproducir el esquema. → Se resuelve en la fase 0.
+2. **No hay tipos generados de la base.** Las respuestas de `select` y `rpc` se tipan a mano o quedan como
+   `any`. → `supabase gen types` en `src/lib/database.types.ts`.
+3. **No hay `.claude/CLAUDE.md`** ni un README propio (el README es el de la plantilla de Vite). Las sesiones arrancan
+   sin contexto.
+4. **No hay CI.** Lint, tests y build se corren a mano. *(Opcional: GitHub Actions con
+   `npm ci && npm run lint && npm test && npm run build`.)*
+5. **Sobran restos de la plantilla:** `src/App.css`, `src/assets/react.svg`, `src/assets/vite.svg`.
+
+### Frontend
+6. **No hay componentes base.** Las clases de botón, tarjeta y badge se repiten como strings en cada archivo
+   (por ejemplo `const button = 'min-h-11 rounded-xl ...'`). → `src/components/ui/`.
+7. **El formato de moneda y fecha está duplicado.** Hay 11 `Intl.NumberFormat` repartidos. → `src/lib/format.ts`.
+8. **El patrón de carga se repite en cada página** (useEffect + abort + reload). → Un hook `useResource`
+   con refresco opcional cada N segundos.
+9. **No hay datos en vivo.** Todo depende de botones "Actualizar". → Primero sondeo periódico en los tableros
+   (fase 2) y después Supabase Realtime (fase 7).
+10. **No hay iconos.** *(Decisión D3.)*
+11. **No hay layout móvil.** La navegación superior está pensada para escritorio.
+12. **`TableDetailPage` concentra todo:** pedido, carta, comandas, impresión, cobro y anulación.
+    → Se divide entre la fase 3 (pedido) y la fase 4 (cobro).
+13. **El permiso `manageRestaurant` no tiene pantalla.**
+
+### Datos (backend)
+14. **No se pueden mostrar nombres de empleados a mesero ni cajero.** → RPC `staff_directory()`.
+15. **No hay una vista consolidada de pedidos abiertos** con mesa, mesero, tiempo, conteo de ítems por estado
+    y si se pidió la cuenta. → RPC `open_orders_board()`.
+16. **No hay resumen del día ni alertas** para el admin. → RPC `admin_day_summary(p_day)`.
+17. **No hay un feed de actividad legible.** `operation_events` guarda JSON crudo; falta traducirlo a texto y
+    resolver nombres de actores.
+18. **No hay configuración del restaurante** más allá de `tenants.name`. Por ejemplo, el umbral de "pedido
+    olvidado" está fijo. *(Opcional: `tenants.settings jsonb`.)*
+
+### Pruebas
+19. **Solo se prueban funciones puras.** No hay pruebas de componentes ni end-to-end. *(Decisión D4.)*
+20. **Las pruebas SQL** (`database/test_*.sql`) existen pero no están versionadas ni se corren de forma
+    automática.
+
+---
+
+## 5. Estructura de carpetas objetivo
+
+Se agrega una capa de **espacios de trabajo** encima de `features/`. Los dominios no se mueven: siguen siendo
+dueños de su lógica, y los espacios solo componen pantallas.
+
+```
+src/
+  app/                       (opcional: mover App.tsx y PageRouter aquí en la fase 1)
+  components/
+    ui/                      Button, IconButton, Card, Badge, StatTile, PageHeader,
+                             EmptyState, ErrorState, LoadingState, Tabs, SegmentedControl
+    Modal.tsx, Brand.tsx, ProtectedRoute.tsx
+  lib/
+    workspaces.ts            tipos y reglas de espacios (puras y probadas)
+    format.ts                money(), dateTime(), elapsed()
+    useResource.ts           carga con abort + reload + intervalo opcional
+    database.types.ts        generado por supabase gen types
+    permissions.ts, supabase.ts, services/auth.ts
+  workspaces/
+    admin/   AdminLayout.tsx  pages/ (Summary, Floor, Menu, Team, Reports, Settings)
+    salon/   SalonLayout.tsx  pages/ (MyTables, Floor, OrderScreen, Menu)
+    caja/    CajaLayout.tsx   pages/ (Queue, Checkout, Shift, ShiftSales, Availability)
+    WorkspaceSwitcher.tsx
+  features/<dominio>/         (igual que hoy; aquí viven service, model y componentes reutilizables)
+  pages/                      Home, Login, AcceptInvitation
+supabase/
+  migrations/                 SQL versionado (fase 0)
+  tests/                      pruebas SQL versionadas (fase 0)
+  functions/invite-employee/
+tests/                        node:test (se agregan workspaces, format, board, summary)
+```
+
+**Regla de propiedad de archivos.** Sirve para que las fases 3, 4 y 5 puedan ir en paralelo:
+
+| Fase | Es dueña de |
+|---|---|
+| 3 · Salón | `src/workspaces/salon/**`, `src/features/orders/**`, `src/features/tables/**` (excepto lo que usa admin) |
+| 4 · Caja | `src/workspaces/caja/**`, `src/features/payments/**`, `src/features/shifts/**` |
+| 5 · Admin | `src/workspaces/admin/**`, `src/features/{sales,staff,catalog,modifiers}/**`, `src/features/dashboard/**` (nuevo) |
+| Compartido | `components/ui`, `lib/*`, router y layouts base: **solo las fases 0, 1 y 2** los crean. Las fases 3 a 5 pueden **agregar** variantes, pero no deben cambiar las API existentes sin coordinarlo. |
+
+---
+
+## 6. Fases
+
+Orden y dependencias:
+
+```
+Fase 0 (base técnica) ─▶ Fase 1 (espacios y rutas) ─▶ Fase 2 (datos para tableros)
+                                                         │
+                                ┌────────────────────────┼────────────────────────┐
+                                ▼                        ▼                        ▼
+                         Fase 3 Salón             Fase 4 Caja              Fase 5 Admin
+                                └────────────────────────┼────────────────────────┘
+                                                         ▼
+                                            Fase 6 Diseño visual ─▶ Fase 7 Tiempo real y pulido
+```
+
+Cada fase termina con `npm run lint`, `npm test` y `npm run build` en verde, y con la prueba manual descrita
+en "Cómo verificar". Las migraciones se aplican al proyecto de Supabase **solo con la confirmación del
+usuario**.
+
+---
+
+### Fase 0 · Base técnica
+
+**Objetivo:** que cualquier sesión pueda trabajar con contexto completo y piezas compartidas, sin cambiar
+nada visible para el usuario.
+
+**Alcance**
+1. **Integrar lo pendiente en `main` local:** la rama `feature/dispatch-guard-and-staff-deactivation` (con
+   desactivación de empleados, "Anular pedido" y este plan, todo ya en commits) se fusiona en `main`. Por ahora
+   no hay repositorio remoto: el anterior (`GueloCas/restaurant-pos-frontend`) se borró y `origin` todavía
+   apunta a él.
+2. **Versionar el esquema:**
+   - Crear `supabase/migrations/` con un esquema base generado desde el proyecto actual (el esquema, sin
+     datos), por ejemplo con `supabase db dump --schema public,private` o con un export equivalente.
+   - Mover las pruebas SQL a `supabase/tests/`.
+   - Quitar `database/` del `.gitignore`, o dejarlo como archivo histórico y documentar que lo nuevo va a
+     `supabase/migrations`.
+3. **Tipos:** generar `src/lib/database.types.ts` y tipar `createClient<Database>()`. No hace falta tipar
+   todos los servicios en esta fase; basta con dejar listo el cliente.
+4. **`.claude/CLAUDE.md`** (no en la raíz): comandos, convenciones (§2), la regla de no crear `.md` en la raíz,
+   un enlace a `docs/plan-rediseno-por-rol.md` y la regla de propiedad de
+   archivos.
+5. **`src/lib/format.ts`** (`money`, `dateTime`, `time`, `elapsed`) con pruebas. Se reemplazan los
+   `Intl.NumberFormat` duplicados solo donde sea mecánico.
+6. **`src/lib/useResource.ts`:** `{ data, error, loading, reload }`, con `AbortController` y la opción
+   `refreshMs`. Se prueba en una pantalla existente (sugerida: `CashierPage`) para validar el patrón.
+7. **`src/components/ui/`:** primitivas mínimas que repliquen el estilo **actual** (el rediseño visual es la
+   fase 6): `Button` (primary, secondary, danger, ghost), `Card`, `Badge`, `StatTile`, `PageHeader`,
+   `EmptyState`, `ErrorState`, `LoadingState`, `Tabs`.
+8. Borrar los restos de la plantilla y reemplazar el contenido del `README.md` existente por uno breve del
+   proyecto (no se agregan otros `.md` en la raíz).
+9. **Sacar `.env` de git:** está versionado desde el commit inicial `94b97a0`. Solo tiene la URL y la clave
+   publishable de Supabase, que son públicas por diseño, pero igual se debe:
+   - agregar `.env` y `.env.*` (excepto `.env.example`) al `.gitignore`;
+   - hacer `git rm --cached .env` conservando el archivo local;
+   - crear `.env.example` sin valores reales;
+   - decidir con el usuario si se limpia el historial antes de subirlo al repo nuevo, o si se rota la clave
+     publishable.
+10. **Repositorio nuevo en GitHub** (último paso de la fase, cuando todo lo anterior esté listo):
+   - Revisar que no se suba nada sensible: `.env` sigue ignorado y no hay credenciales en `supabase/` ni en
+     las migraciones.
+   - El usuario crea el repositorio (privado) e inicia sesión en `gh` (`gh auth login`). Esto no lo hace la
+     sesión.
+   - Cambiar `origin` al repo nuevo, subir `main` con su historial y proteger `main`.
+   - Agregar CI (GitHub Actions: `npm ci`, `npm run lint`, `npm test`, `npm run build`).
+   - Desde aquí cada fase trabaja con su rama y su PR hacia `main`.
+11. Desplegar de nuevo la Edge Function `invite-employee` si la versión publicada no tiene el chequeo de
+    `is_active` (requiere la confirmación del usuario).
+
+**Fuera de alcance:** cambiar rutas o layouts, o rediseñar pantallas.
+
+**Criterios de aceptación**
+- Clonando el repo nuevo, `.env` + `npm i` + `npm run dev` funcionan, y el esquema se puede reconstruir desde
+  `supabase/migrations`.
+- El CI pasa en GitHub sobre `main`.
+- La app se ve y se comporta igual que antes.
+- Lint, tests y build en verde, con tests nuevos para `format.ts`.
+
+---
+
+### Fase 1 · Espacios de trabajo, rutas y layouts
+
+**Objetivo:** que cada rol entre a su espacio, con su navegación, y que el admin pueda cambiar de espacio.
+Las páginas internas siguen siendo las actuales.
+
+**Alcance**
+1. **`src/lib/workspaces.ts`** (funciones puras, probadas):
+   - `type Workspace = 'admin' | 'salon' | 'caja'`
+   - `workspacesFor(role)`, `defaultWorkspace(role)`, `canUseWorkspace(role, ws)`
+   - `resolveHome(role, stored)` → ruta inicial
+   - `navFor(workspace, role)` → ítems de navegación (etiqueta, ruta, permiso)
+2. **Layouts:**
+   - `AdminLayout`: menú lateral fijo en escritorio y cajón deslizable en móvil.
+   - `SalonLayout`: cabecera mínima y barra inferior con 3 pestañas (Mis mesas, Salón, Carta).
+     Pensado para 360–430 px de ancho.
+   - `CajaLayout`: menú lateral compacto con espacio reservado para la barra de turno (la llena la fase 4).
+   - Los tres comparten el menú de cuenta (nombre, rol, cerrar sesión) y el `WorkspaceSwitcher`.
+3. **Rutas** según §3. Las páginas actuales se montan dentro de los nuevos layouts como relleno temporal:
+   - `/salon/mesas` → `TablesPage`, `/salon/mesas/:id` → `TableDetailPage`
+   - `/caja` → `CashierPage`
+   - `/admin/ventas` → `SalesPage`
+   - `/admin/equipo` → `StaffPage`
+   - `/admin/carta` → `CatalogPage`
+   - `/admin/salon` → `TablesPage`
+4. `/inicio` resuelve el espacio. Se agregan las redirecciones de las rutas antiguas.
+5. `ProtectedRoute` recibe `workspace`. Si el rol no tiene acceso, redirige al inicio de su espacio por
+   defecto.
+6. Se elimina `pages/Dashboard.tsx` y `layouts/POSLayout.tsx` cuando ya no se usen.
+7. Inicios provisionales: "Mis mesas" y "Resumen" pueden ser una página simple con accesos directos hasta las
+   fases 3 y 5.
+
+**Criterios de aceptación**
+- El mesero entra a `/salon` y no ve ni puede abrir `/admin` ni `/caja`.
+- El cajero entra a `/caja` (y a `/salon` según D1).
+- El admin entra a `/admin`, cambia a Salón y a Caja con el selector y, al volver a iniciar sesión, cae en el
+  último espacio usado.
+- Las rutas antiguas redirigen bien.
+- Tests de `workspaces.ts` cubren todas las combinaciones de rol y espacio.
+
+**Cómo verificar:** iniciar sesión con las tres cuentas de prueba (admin, mesero y cajero, ver §8) en
+escritorio y en un viewport móvil de 375 px.
+
+---
+
+### Fase 2 · Datos para tableros (backend + servicios)
+
+**Objetivo:** tener las consultas que alimentan los inicios de los tres espacios, con RLS correcta y
+pruebas SQL.
+
+**Alcance (migraciones en `supabase/migrations/`, cada una con su prueba en `supabase/tests/`)**
+
+1. **`public.staff_directory()`** `SECURITY DEFINER`, `search_path = ''`
+   - Devuelve `id, full_name, role, is_active` del restaurante del actor.
+   - La pueden usar todos los roles autenticados.
+   - **No** expone correo ni otros datos personales.
+2. **`public.open_orders_board()`** `SECURITY INVOKER` (respeta la RLS de `orders`)
+   - Una fila por pedido `OPEN`: `order_id, table_id, table_number, zone, table_status, waiter_id,
+     waiter_name, created_at, subtotal, total_amount, items_pending, items_sent, items_served,
+     bill_requested (table_status = 'BILL_REQUESTED')`.
+   - Orden: primero `bill_requested`, después `created_at`.
+   - Para `waiter_name` hace join con `profiles` dentro de una función definer auxiliar, o reutiliza
+     `staff_directory`.
+3. **`public.admin_day_summary(p_day date default current_date at Santiago)`** solo ADMIN. Devuelve un
+   objeto JSON:
+   - `sales`: total cobrado vigente, número de cobros, ticket promedio, propinas y devoluciones. Debe ser
+     **consistente con `sales_history`**; conviene reutilizar su lógica.
+   - `floor`: mesas totales, ocupadas, con cuenta solicitada y pedidos abiertos.
+   - `shift`: turno abierto (quién lo abrió, desde cuándo, efectivo esperado) o `null`.
+   - `by_hour`: ventas por hora del día.
+   - `top_products`: los 5 más vendidos (cantidad y monto).
+   - `alerts[]`, con `type`, `severity`, `message_key`, `entity_id`:
+     - `STALE_ORDER`: pedido abierto hace más de N horas (por defecto 4; configurable si se implementa D5).
+     - `EMPTY_ORDER`: pedido abierto sin ítems hace más de 30 minutos (el caso de la mesa B1).
+     - `TABLE_MISMATCH`: el estado de la mesa no coincide con sus pedidos.
+     - `UNAVAILABLE_PRODUCTS`: productos marcados no disponibles (cuántos).
+     - `SHIFT_DIFFERENCE`: el último cierre tuvo diferencia distinta de 0.
+     - `CANCELLATIONS_TODAY`: pedidos anulados hoy (cuántos).
+4. **`public.recent_activity(p_limit int default 30)`** para ADMIN y CASHIER. Lee `operation_events` y
+   devuelve `created_at, actor_name, entity, operation, entity_id, summary` con datos mínimos. El texto final
+   lo arma el frontend.
+
+**Frontend**
+- `src/features/dashboard/service.ts` y `model.ts`: tipos de los RPC anteriores, mapeo de `alerts` a textos en
+  español y `activityText(event)`. Todo con pruebas en `tests/dashboard.test.mjs`.
+- `fetchOpenOrdersBoard()` en `features/orders/service.ts` y `fetchStaffDirectory()` en `features/staff/service.ts`.
+
+**Criterios de aceptación**
+- Pruebas SQL:
+  - El mesero ve los pedidos abiertos de todos, pero no puede leer `admin_day_summary`.
+  - El cajero no puede leer `admin_day_summary`.
+  - Ningún RPC deja ver datos de otro restaurante.
+  - `staff_directory` no devuelve correos.
+- `admin_day_summary.sales` coincide con `sales_history` para el mismo día, en una prueba con datos sembrados.
+- Revisar los advisors de seguridad de Supabase después de aplicar las migraciones.
+
+---
+
+### Fase 3 · Espacio Salón (mesero)
+
+**Objetivo:** que tomar un pedido desde el celular sea rápido y que el mesero nunca pierda de vista sus mesas.
+
+**Pantallas**
+
+1. **Mis mesas** (`/salon`)
+   - Usa `open_orders_board()` filtrado por `waiter_id = yo` y se refresca cada 20 s.
+   - Cada tarjeta muestra: mesa y zona, tiempo abierto ("hace 25 min"), total, una insignia "N por enviar"
+     cuando hay pendientes, y "Cuenta solicitada" si corresponde.
+   - Arriba, un aviso si alguna mesa tiene productos sin enviar hace más de 5 minutos.
+   - Botón principal "Abrir mesa", que lleva a Salón filtrado por mesas disponibles.
+   - Estado vacío: "No tienes mesas abiertas" con el botón "Abrir mesa".
+   - Si el usuario es admin o cajero en este espacio, aparece el filtro "Mías / Todas".
+2. **Salón** (`/salon/mesas`)
+   - Cuadrícula de mesas por zona, con chips de zona deslizables en horizontal.
+   - Cada mesa muestra su estado y, si está ocupada, el mesero y el total, tomados de
+     `open_orders_board`. Las mesas propias aparecen destacadas.
+   - Tocar una mesa disponible abre un diálogo para confirmar "Abrir pedido en mesa X"; al confirmar se
+     llama a `open_table_order` y se navega al pedido.
+   - Tocar una mesa ocupada abre su pedido: editable si es propia o si el rol permite `editOtherOrders`; si
+     no, en modo consulta.
+3. **Pedido** (`/salon/mesas/:tableId`) reemplaza a `TableDetailPage` en este espacio.
+   - Cabecera fija: mesa, mesero, tiempo y total.
+   - **Carta:** buscador, categorías como chips y productos en lista táctil. Al tocar un producto con
+     opciones se abre una hoja inferior con modificadores, cantidad y nota (reutiliza la lógica de
+     `OrderEditor`).
+   - **Bandeja de pendientes:** hoja inferior plegable con "N por enviar · $X" y el botón principal "Enviar a
+     cocina/barra" (`send_order_items`).
+   - **Enviados:** lista agrupada por estado (enviado → servido), con la acción "Marcar servido".
+   - **Acciones del pedido:** "Solicitar cuenta" e "Imprimir pedido". "Anular pedido" solo aparece si el rol
+     tiene `cancelOrders` y en un menú secundario, no a la vista.
+   - **No incluye cobro.** Para admin y cajero aparece el enlace "Ir a cobrar", que lleva a
+     `/caja/cobro/:orderId`.
+4. **Carta** (`/salon/carta`): solo consulta, con búsqueda, categorías y la etiqueta "Agotado" en los
+   productos no disponibles.
+
+**Refactor:** dividir `OrderEditor` en componentes reutilizables: `MenuPicker`, `ModifierSheet`,
+`PendingTray`, `SentItemsList`. Viven en `features/orders/components/`.
+
+**Criterios de aceptación**
+- En un viewport de 375 px, el flujo completo (abrir mesa → agregar 3 productos, uno con opciones → enviar →
+  marcar servido → solicitar cuenta) se hace sin scroll horizontal y con objetivos táctiles de al menos 44 px.
+- Un mesero no puede editar el pedido de otro: la interfaz lo muestra en consulta y la base lo rechaza
+  igual.
+- El admin en modo Salón puede hacer todo lo anterior y además editar pedidos ajenos.
+- `TableDetailPage` deja de usarse en Salón.
+
+---
+
+### Fase 4 · Espacio Caja (cajero)
+
+**Objetivo:** cobrar rápido, sin errores, con el turno siempre visible.
+
+**Pantallas**
+
+1. **Barra de turno** (en `CajaLayout`, siempre visible)
+   - Con turno abierto muestra: "Turno abierto desde 18:05 · por Ana · Efectivo esperado $X" y los botones
+     "Movimiento" y "Cerrar turno".
+   - Sin turno abierto, el contenido de Caja queda bloqueado con un panel que pide el fondo inicial para
+     abrirlo (`open_cash_shift`). Las pantallas de consulta (ventas, disponibilidad) siguen accesibles.
+2. **Cola de cobros** (`/caja`)
+   - Usa `open_orders_board()` y se refresca cada 15 s.
+   - Sección 1 "Cuenta solicitada", ordenada por tiempo de espera, con el tiempo destacado.
+   - Sección 2 "En servicio": mesa, mesero, total y tiempo.
+   - Cada tarjeta lleva el botón "Cobrar", que abre `/caja/cobro/:orderId`.
+   - Las tarjetas de pedidos vacíos o con pendientes sin enviar llevan una marca visible ("Sin productos",
+     "Pendientes sin enviar"), porque así no se pueden cobrar.
+3. **Cobro** (`/caja/cobro/:orderId`) reemplaza a `CheckoutPanel` dentro de la mesa.
+   - A la izquierda, el detalle del pedido en solo lectura: ítems, opciones y subtotal.
+   - A la derecha: propina (sin propina, 10 % o monto libre), medio de pago, efectivo recibido y vuelto, y
+     el botón principal "Confirmar pago y cerrar pedido" (`settle_order`). Debe conservar la idempotencia
+     actual (`paymentId`).
+   - Acciones secundarias: "Imprimir cuenta", "Anular pedido" (`CancelOrder`) y "Ver mesa" (lleva al
+     pedido en Salón, solo si el rol tiene acceso a ese espacio).
+   - Al terminar muestra la confirmación con el vuelto y vuelve a la cola.
+4. **Turno** (`/caja/turno`): `ShiftPanel` y `CashMovements` en una sola pantalla. Muestra el detalle por medio
+   de pago, los movimientos y el historial de los últimos 20 cierres.
+5. **Ventas del turno** (`/caja/ventas`): `sales_history` acotado al turno abierto, con el detalle de cada
+   cobro. El cajero no puede devolver pagos; el admin en modo caja sí (`RefundForm`).
+6. **Disponibilidad** (`/caja/disponibilidad`): lista de productos con un interruptor de disponibilidad
+   (`changeProductAvailability`), buscador y filtro "solo agotados".
+
+**Criterios de aceptación**
+- Un cobro en efectivo con vuelto y uno con tarjeta y propina del 10 % funcionan de punta a punta, y el
+  pedido desaparece de la cola.
+- Si no hay turno abierto, no se puede llegar a "Confirmar pago".
+- Un doble clic o un reintento no duplica el pago (se verifica en `payments`).
+- `CashierPage` y `CheckoutPanel` dejan de usarse dentro de la mesa.
+
+---
+
+### Fase 5 · Espacio Administración
+
+**Objetivo:** que el admin entienda el día de un vistazo y tenga la configuración ordenada.
+
+**Pantallas**
+
+1. **Resumen del día** (`/admin`): usa `admin_day_summary`, se refresca cada 60 s y tiene un selector de
+   fecha (hoy por defecto).
+   - **Indicadores:** cobrado (con propina), número de cobros, ticket promedio, propinas, mesas ocupadas de
+     cuántas hay y estado del turno.
+   - **Alertas:** lista priorizada. Cada alerta lleva una acción directa, por ejemplo "Ver pedido",
+     "Revisar mesa" o "Ver cierre".
+   - **Ventas por hora:** gráfico de barras simple (decisión D2 sobre la librería).
+   - **Más vendidos:** los 5 primeros.
+   - **Actividad reciente:** usa `recent_activity`, con texto legible y hora.
+   - **Accesos directos:** "Trabajar como mesero" y "Trabajar en caja", que cambian de espacio.
+2. **Salón** (`/admin/salon`): `TablesPage` y `TableForm`, más agrupación por zona y estado en vivo desde
+   `open_orders_board`. Incluye "Revisar y corregir estado" (`ReconcileTable`).
+3. **Carta** (`/admin/carta`): pestañas Productos, Categorías (con destino de impresión) y Opciones y
+   extras. Integra `ModifiersPage`.
+4. **Equipo** (`/admin/equipo`): `StaffPage` e `InviteEmployee`. Agrega "última actividad", tomada de
+   `recent_activity` o de un campo derivado.
+5. **Ventas e informes** (`/admin/ventas`), con pestañas:
+   - Cobros: `SalesPage` actual, con devoluciones.
+   - Cierres de caja: el historial de `cash_shifts` con sus diferencias.
+   - Anulaciones: pedidos `CANCELLED` con motivo, quién y cuándo. Requiere un select con RLS de admin, que ya
+     existe.
+   - Devoluciones.
+6. **Configuración** (`/admin/configuracion`): nombre del restaurante (`tenants.name`), destinos de impresión
+   por categoría y, si se aprueba D5, el umbral de "pedido olvidado".
+
+**Criterios de aceptación**
+- El resumen coincide con Ventas para el mismo día.
+- Un pedido vacío abierto hace más de 30 minutos aparece como alerta y la acción lleva a la mesa.
+- Ninguna pantalla de `/admin` se puede abrir con las cuentas de mesero o cajero.
+
+---
+
+### Fase 6 · Diseño visual
+
+**Objetivo:** con la estructura ya estable, definir y aplicar la dirección visual una sola vez.
+
+**Alcance**
+1. **Dirección visual:** tipografía, paleta (manteniendo el verde de marca `#166354` o redefiniéndolo),
+   densidad por espacio (Salón con objetivos grandes, Admin más denso) y acento de color por espacio para el
+   selector. Se recomienda usar el skill `impeccable` (o `frontend-design`) para proponer dos o tres
+   direcciones y elegir antes de implementar.
+2. Actualizar los tokens en `src/index.css` y las primitivas de `components/ui`. Si las fases 3 a 5 usaron las
+   primitivas, el cambio se propaga solo.
+3. Revisar estados vacíos, de error y de carga, el foco visible, el contraste AA y el modo táctil.
+4. *(Opcional)* Modo oscuro para Salón, útil en un comedor con poca luz.
+5. Rediseñar las páginas públicas: `Home`, `Login` y `AcceptInvitation`.
+6. Escribir `docs/DESIGN.md` con el sistema resultante.
+
+**Criterios de aceptación:** las pantallas de los tres espacios se revisan en 375 px, 768 px y 1280 px; no
+quedan clases de color sueltas fuera de los tokens.
+
+---
+
+### Fase 7 · Tiempo real y pulido
+
+1. **Supabase Realtime** en `orders`, `order_items` y `dining_tables` para Mis mesas, Cola de cobros y Salón.
+   Hay que habilitar la publicación y confirmar que respeta la RLS. El sondeo de la fase 2 queda como respaldo.
+2. **Avisos en pantalla:** "La mesa 4 pidió la cuenta" en Caja y "Pedido de mesa 2 enviado" en Salón.
+3. *(Opcional)* PWA para Salón: instalable en el celular, con pantalla siempre encendida mientras hay un
+   pedido abierto.
+4. *(Opcional)* Pruebas end-to-end (D4) de los tres flujos críticos: tomar pedido, cobrar y cerrar turno.
+5. CI en GitHub Actions si no se hizo en la fase 0.
+
+---
+
+## 7. Decisiones abiertas
+
+| # | Decisión | Recomendación |
+|---|---|---|
+| D1 | ¿El cajero tiene acceso al espacio Salón? (hoy tiene `createOrders` y `editOtherOrders`) | **Sí**, con Caja como espacio por defecto; sirve para pedidos en el mesón y para supervisar. |
+| D2 | ¿Librería de gráficos para "ventas por hora"? | Ninguna al principio: barras en SVG o CSS hechas a mano (un solo gráfico). Revisar si se piden más. |
+| D3 | ¿Librería de iconos? | `lucide-react`: liviana, se importa por icono y tiene buen estilo de línea. |
+| D4 | ¿Pruebas de componentes y end-to-end? | Mantener `node:test` para la lógica pura y agregar Playwright en la fase 7 para 3 flujos. Vitest y Testing Library solo si las pruebas de componentes resultan necesarias. |
+| D5 | ¿Configuración del restaurante (`tenants.settings jsonb`)? | Sí, solo con `stale_order_hours`. Se agrega en la fase 2 si se aprueba. |
+| D6 | ¿Librería de datos (TanStack Query) en vez de `useResource`? | No por ahora; `useResource` basta. Reevaluar en la fase 7 si Realtime complica el caché. |
+| D7 | ¿Dónde viven las cuentas de prueba? | Ver §8. |
+
+---
+
+## 8. Datos y cuentas de prueba
+
+- **El proyecto de Supabase es uno solo** y el restaurante "Restaurante Piloto" se usa para pruebas.
+- **Se necesitan tres cuentas**, una por rol: admin, mesero y cajero.
+  - Las contraseñas **no** van al repositorio. Se guardan en el gestor de contraseñas del usuario.
+  - Sí se puede anotar en `.env.example.local` (ignorado por git, patrón `*.local`) qué correo corresponde a
+    cada rol.
+- **Las sesiones no crean cuentas ni fijan contraseñas.**
+  - Si falta una cuenta, se le pide al usuario que la cree desde el panel de Supabase o con "Invitar
+    empleado".
+  - La sesión solo puede asignar el perfil y el rol con SQL, y solo con la confirmación del usuario.
+- **Para datos de demostración** (pedidos abiertos, cobros, un cierre con diferencia) conviene tener un script
+  `supabase/seed_demo.sql`, idempotente y acotado al restaurante piloto, que se corre a pedido.
+- **Mesas y pedidos de prueba:** se usan pedidos nuevos. No se borran ni editan registros de auditoría.
+
+---
+
+## 9. Cómo trabajar por sesiones
+
+Cada sesión:
+1. Lee `docs/plan-rediseno-por-rol.md` y `.claude/CLAUDE.md` (cuando exista).
+2. Trabaja en una rama propia: `feature/rediseno-fase-N-<nombre>`, creada desde `main` después de integrar la
+   fase anterior de la que depende.
+3. Toca solo los archivos de su fase (§5). Si necesita cambiar algo compartido, lo anota en "Notas entre
+   fases" (abajo) en lugar de cambiarlo por su cuenta.
+4. Antes de terminar corre `npm run lint && npm test && npm run build` y hace la verificación manual de su
+   fase.
+5. Aplica migraciones a Supabase solo con la confirmación explícita del usuario y revisa los advisors después.
+6. Actualiza este documento: marca la fase y anota las desviaciones del plan.
+
+**Paralelismo posible:** las fases 3, 4 y 5 pueden ir en sesiones simultáneas una vez integradas las fases 0, 1 y 2.
+Las fases 0, 1 y 2 van en serie.
+
+### Estado
+
+| Fase | Estado | Rama / PR | Notas |
+|---|---|---|---|
+| 0 · Base técnica | Pendiente | (sin remoto) | Partir fusionando `feature/dispatch-guard-and-staff-deactivation` en `main` local; el repo de GitHub se crea al final de la fase |
+| 1 · Espacios y rutas | Pendiente | | |
+| 2 · Datos para tableros | Pendiente | | |
+| 3 · Salón | Pendiente | | |
+| 4 · Caja | Pendiente | | |
+| 5 · Admin | Pendiente | | |
+| 6 · Diseño visual | Pendiente | | |
+| 7 · Tiempo real y pulido | Pendiente | | |
+
+### Notas entre fases
+
+_(Cada sesión agrega aquí los cambios que afectan a otras fases.)_
