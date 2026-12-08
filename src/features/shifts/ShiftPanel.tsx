@@ -5,9 +5,8 @@ import { methods } from '../payments/service';
 import { validPesos } from '../payments/model';
 import { shiftError } from './model';
 import { fetchShifts, openShift, closeShift, type CashShift, type ShiftState, type ShiftTotals } from './service';
+import { money, dateTime as date } from '../../lib/format';
 
-const money = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
-const date = new Intl.DateTimeFormat('es-CL', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Santiago' });
 const button = 'min-h-11 rounded-xl border border-border px-4 py-2 text-sm font-medium text-primary hover:bg-primary-soft disabled:opacity-50';
 const field = 'mt-2 min-h-11 w-full rounded-xl border border-border bg-surface px-3 py-2';
 function Totals({ totals }: { totals: ShiftTotals }) {

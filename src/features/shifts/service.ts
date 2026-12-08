@@ -1,4 +1,5 @@
 import { supabase } from '../../lib/supabase';
+import { jsonObject } from '../../lib/rpc';
 export interface ShiftTotals {
   cash_in?: number; cash_out?: number; movement_count?: number;
   expected_cash: number; collected: number; refunded: number; tips: number; refunded_tips: number;
@@ -24,8 +25,9 @@ export interface ShiftState { active: (CashShift & { totals: ShiftTotals }) | nu
 export async function fetchShifts(signal: AbortSignal): Promise<ShiftState> {
   const { data, error } = await supabase.rpc('cash_shift_state').abortSignal(signal);
   if (error) throw error;
-  if (!data || !Array.isArray(data.history)) throw new Error('Invalid cash shift response');
-  return data;
+  const state = jsonObject(data);
+  if (!state || !Array.isArray(state.history)) throw new Error('Invalid cash shift response');
+  return state as unknown as ShiftState;
 }
 export async function openShift(id: string, cash: number) {
   const { data, error } = await supabase.rpc('open_cash_shift', { p_id: id, p_cash: cash });

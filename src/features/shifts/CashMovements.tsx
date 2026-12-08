@@ -4,9 +4,8 @@ import { Modal } from '../../components/Modal';
 import { validPesos } from '../payments/model';
 import { shiftError } from './model';
 import { fetchMovements, recordMovement } from './service';
+import { money, dateTime as date } from '../../lib/format';
 
-const money = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
-const date = new Intl.DateTimeFormat('es-CL', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Santiago' });
 const button = 'min-h-11 rounded-xl border border-border px-4 py-2 text-sm font-medium text-primary hover:bg-primary-soft disabled:opacity-50';
 export function MovementForm({ shiftId, kind, expected, onClose, onSaved }: { shiftId: string; kind: 'IN' | 'OUT'; expected: number; onClose: () => void; onSaved: () => void }) {
   const [amount, setAmount] = useState('');

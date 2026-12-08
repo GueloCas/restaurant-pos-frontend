@@ -1,75 +1,37 @@
-# React + TypeScript + Vite
+# restaurant-pos
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Punto de venta para restaurantes: salón y mesas, pedidos con envío a cocina y barra, cobro, turnos de caja,
+ventas, carta y equipo. Cada restaurante ve solo sus datos y cada rol (administrador, mesero, cajero) solo lo
+que le corresponde.
 
-Currently, two official plugins are available:
+## Stack
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+React 19 · TypeScript · Vite · Tailwind CSS 4 · React Router 7 · Supabase (Auth, Postgres con RLS, RPC, Edge Functions).
 
-## React Compiler
+## Empezar
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+1. Copia `.env.example` a `.env` y completa la URL y la clave *publishable* del proyecto de Supabase.
+2. Instala y levanta el entorno de desarrollo:
 
-## Expanding the ESLint configuration
+   ```sh
+   npm install
+   npm run dev
+   ```
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Comandos
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+| Comando | Qué hace |
+|---|---|
+| `npm run dev` | Servidor de desarrollo (http://localhost:5173) |
+| `npm run lint` | ESLint |
+| `npm test` | Pruebas con `node --test` (`tests/`) |
+| `npm run build` | Revisión de tipos y build de producción |
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+## Estructura
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
-```
-
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
-```
+- `src/features/<dominio>/`: `service.ts` (Supabase), `model.ts` (lógica pura, probada) y componentes.
+- `src/components/ui/`: primitivas compartidas (botones, tarjetas, estados).
+- `src/lib/`: cliente de Supabase, tipos generados, permisos, formatos y hooks.
+- `supabase/migrations/`: esquema versionado. `supabase/tests/`: pruebas SQL. `supabase/rollbacks/`: reversiones.
+- `supabase/functions/`: Edge Functions.
+- `docs/`: documentación, incluido el plan de rediseño por rol (`docs/plan-rediseno-por-rol.md`).

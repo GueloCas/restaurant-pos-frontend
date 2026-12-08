@@ -6,9 +6,8 @@ import { RefundForm } from './RefundForm';
 import { methods } from '../payments/service';
 import { chileToday, validSalesRange } from './model';
 import { fetchSales, fetchSaleDetail, type SalesHistory, type SaleDetail } from './service';
+import { money, dateTime as date } from '../../lib/format';
 
-const money = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
-const date = new Intl.DateTimeFormat('es-CL', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Santiago' });
 const button = 'min-h-11 rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium text-primary hover:bg-primary-soft disabled:opacity-50';
 const method = (value: string) => methods[value as keyof typeof methods] ?? value;
 

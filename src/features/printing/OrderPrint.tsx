@@ -4,9 +4,8 @@ import { Modal } from '../../components/Modal';
 import { fetchPrintableOrder } from './service';
 import { printItems, printItemTotal, printLabels, type PrintableOrder, type PrintScope } from './model';
 import './print.css';
+import { money, dateTime as date } from '../../lib/format';
 
-const money = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
-const date = new Intl.DateTimeFormat('es-CL', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Santiago' });
 function Receipt({ order, scope, preparedAt }: { order: PrintableOrder; scope: PrintScope; preparedAt: Date }) {
   const items = printItems(order, scope);
   return <article className="order-receipt">

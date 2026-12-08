@@ -5,8 +5,8 @@ import { hasPermission } from '../../lib/permissions';
 import { fetchModifiers, toggleOption, type Option } from './service';
 import { ModifierForm, type ModifierEditor } from './ModifierForm';
 import { modifierError } from './model';
+import { money } from '../../lib/format';
 
-const money = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
 export function ModifiersPage() {
   const { profile } = useAuth();
   const tenantId = profile?.tenant_id;

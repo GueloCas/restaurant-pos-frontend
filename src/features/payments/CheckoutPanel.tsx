@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchPaymentContext, methods, settleOrder, type PaymentMethod, type Settlement } from './service';
 import { paymentError, validPesos } from './model';
+import { money } from '../../lib/format';
 
-const money = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
 export function CheckoutPanel({ tenantId, orderId, subtotal, currentTip, onSettled }: { tenantId: string; orderId: string; subtotal: number; currentTip: number; onSettled: (payment: Settlement) => void }) {
   const [context, setContext] = useState<Awaited<ReturnType<typeof fetchPaymentContext>> | null>(null);
   const [loadError, setLoadError] = useState(false);

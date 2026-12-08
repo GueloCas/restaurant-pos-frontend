@@ -1,4 +1,8 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../../lib/supabase';
+
+// saveRecord trabaja sobre dos tablas con columnas distintas; se usa el cliente sin tipos solo aquí.
+const untyped = supabase as unknown as SupabaseClient;
 
 export interface Group { id: string; name: string; min_selections: number; max_selections: number }
 export interface Option { id: string; group_id: string; name: string; extra_price: number; is_available: boolean | null }
@@ -16,13 +20,13 @@ type Values = Record<string, string | number | boolean | null>;
 async function saveRecord(table: 'modifier_groups' | 'modifiers', tenantId: string, id: string, input: Values, previous?: Values) {
   let result;
   if (previous) {
-    let query = supabase.from(table).update(input).eq('tenant_id', tenantId).eq('id', id);
+    let query = untyped.from(table).update(input).eq('tenant_id', tenantId).eq('id', id);
     for (const [key, value] of Object.entries(previous)) query = value === null ? query.is(key, null) : query.eq(key, value);
     result = await query.select('id').single();
-  } else result = await supabase.from(table).insert({ ...input, id, tenant_id: tenantId }).select('id').single();
+  } else result = await untyped.from(table).insert({ ...input, id, tenant_id: tenantId }).select('id').single();
   if (!result.error) return;
   if (result.error.code === '23505' || result.error.code === 'PGRST116') {
-    const check = await supabase.from(table).select('*').eq('tenant_id', tenantId).eq('id', id).maybeSingle();
+    const check = await untyped.from(table).select('*').eq('tenant_id', tenantId).eq('id', id).maybeSingle();
     if (!check.error && check.data && Object.entries(input).every(([key, value]) => check.data[key] === value)) return;
   }
   throw result.error;

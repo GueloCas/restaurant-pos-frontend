@@ -651,7 +651,7 @@ Las fases 0, 1 y 2 van en serie.
 
 | Fase | Estado | Rama / PR | Notas |
 |---|---|---|---|
-| 0 · Base técnica | Pendiente | (sin remoto) | Partir fusionando `feature/dispatch-guard-and-staff-deactivation` en `main` local; el repo de GitHub se crea al final de la fase |
+| 0 · Base técnica | En curso | `feature/rediseno-fase-0-base` (local) | Hecho: pasos 1 y 3–9 y 11. Falta: esquema base anterior a las migraciones (ver notas) y el paso 10 (repo nuevo, CI e historial de `.env`) |
 | 1 · Espacios y rutas | Pendiente | | |
 | 2 · Datos para tableros | Pendiente | | |
 | 3 · Salón | Pendiente | | |
@@ -663,3 +663,23 @@ Las fases 0, 1 y 2 van en serie.
 ### Notas entre fases
 
 _(Cada sesión agrega aquí los cambios que afectan a otras fases.)_
+
+**Fase 0 (2026-12-08)**
+- `supabase/migrations/` tiene las 19 migraciones registradas en Supabase, copiadas de `database/` y verificadas
+  por md5 contra `supabase_migrations.schema_migrations`. **Falta el esquema base** (tablas, RLS y funciones
+  creadas el 2026-09-25, antes de la primera migración), así que todavía no se puede reconstruir la base desde
+  cero. Para completarlo, el usuario corre `npx supabase login`, `npx supabase link --project-ref <ref>` y
+  `npx supabase db dump -f supabase/migrations/20260925000000_baseline.sql` (requiere la contraseña de la base,
+  que la sesión no maneja).
+- Pruebas SQL en `supabase/tests/` y reversiones en `supabase/rollbacks/`. `database/` queda como archivo local.
+- Cliente tipado: `createClient<Database>()` con `src/lib/database.types.ts`. Para las RPC `jsonb` se usa
+  `jsonObject()` y para los argumentos que aceptan `null`, `nullableArg()` (`src/lib/rpc.ts`).
+- `src/lib/format.ts` reemplazó todos los `Intl.*Format` de los componentes. Las horas siguen el formato de
+  es-CL (12 horas, "6:05 p. m."), igual que antes.
+- `src/lib/useResource.ts` ya se usa en `CashierPage`. Las demás pantallas se migran al tocarlas.
+- `src/components/ui/`: `Button`, `Card`, `Badge`, `StatTile`, `PageHeader`, `LoadingState`, `ErrorState`,
+  `EmptyState`, `Tabs` (+ `tabPanelProps`) y clases (`buttonClass`, `cardClass`, `fieldClass`, `toneClass`).
+  Todavía no reemplazan las clases de las pantallas existentes: eso lo hacen las fases 3 a 5 al rehacerlas.
+- `.env` salió del índice (sigue en el historial desde `94b97a0`) y hay `.env.example`.
+- La Edge Function `invite-employee` publicada (v3) ya tiene el chequeo de `is_active`; no hubo que desplegar.
+- Instrucciones para sesiones en `.claude/CLAUDE.md`.

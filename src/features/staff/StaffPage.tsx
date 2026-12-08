@@ -61,7 +61,7 @@ export function StaffPage() {
         const { data, error: failure } = await supabase.from('profiles').select('id,tenant_id,full_name,role,is_active').eq('tenant_id', tenantId).order('full_name').abortSignal(controller.signal);
         if (controller.signal.aborted) return;
         if (failure) throw failure;
-        setEmployees(data ?? []);
+        setEmployees((data ?? []) as Employee[]);
       } catch {
         if (!controller.signal.aborted) setError('No pudimos cargar el equipo. Inténtalo nuevamente.');
       } finally { if (!controller.signal.aborted) setLoading(false); }

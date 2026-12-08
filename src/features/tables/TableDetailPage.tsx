@@ -12,9 +12,9 @@ import { paymentError } from '../payments/model';
 import { ReconcileTable } from './ReconcileTable';
 import { OrderPrint } from '../printing/OrderPrint';
 import { CancelOrder } from '../orders/CancelOrder';
+import { money as currency } from '../../lib/format';
 
 type TableDetail = Awaited<ReturnType<typeof fetchTableDetail>>;
-const currency = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
 const validId = (value: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 
 export function TableDetailPage() {

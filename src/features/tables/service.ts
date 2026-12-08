@@ -1,4 +1,5 @@
 import { supabase } from '../../lib/supabase';
+import { nullableArg } from '../../lib/rpc';
 
 export interface DiningTable {
   id: string;
@@ -31,7 +32,7 @@ export async function fetchTableDetail(tenantId: string, tableId: string, signal
 }
 
 export async function saveDiningTable(id: string, tableNumber: string, zone: string, previous?: DiningTable) {
-  const { error } = await supabase.rpc('save_dining_table', { p_table_id: id, p_table_number: tableNumber.trim(), p_zone: zone.trim(), p_expected_number: previous?.table_number ?? null, p_expected_zone: previous?.zone ?? null });
+  const { error } = await supabase.rpc('save_dining_table', { p_table_id: id, p_table_number: tableNumber.trim(), p_zone: zone.trim(), p_expected_number: nullableArg(previous?.table_number ?? null), p_expected_zone: nullableArg(previous?.zone ?? null) });
   if (error) throw error;
 }
 export async function reconcileDiningTable(tableId: string): Promise<string> {

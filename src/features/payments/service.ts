@@ -1,4 +1,5 @@
 import { supabase } from '../../lib/supabase';
+import { jsonObject, nullableArg } from '../../lib/rpc';
 
 export const methods = { CASH: 'Efectivo', DEBIT: 'Débito', CREDIT: 'Crédito', TRANSFER: 'Transferencia' };
 export type PaymentMethod = keyof typeof methods;
@@ -19,10 +20,11 @@ export async function fetchPaymentContext(tenantId: string, orderId: string, sig
   return { paid: (payments.data ?? []).filter(payment => payment.status === 'COMPLETED').reduce((sum, payment) => sum + payment.amount, 0), pending: pending.count ?? 0, hasOpenShift: shift.data !== null };
 }
 export async function settleOrder(input: { orderId: string; paymentId: string; method: PaymentMethod; tip: number; cashReceived: number | null; expectedSubtotal: number; expectedPaid: number }): Promise<Settlement> {
-  const { data, error } = await supabase.rpc('settle_order', { p_order_id: input.orderId, p_payment_id: input.paymentId, p_method: input.method, p_tip: input.tip, p_cash_received: input.cashReceived, p_expected_subtotal: input.expectedSubtotal, p_expected_paid: input.expectedPaid });
+  const { data, error } = await supabase.rpc('settle_order', { p_order_id: input.orderId, p_payment_id: input.paymentId, p_method: input.method, p_tip: input.tip, p_cash_received: nullableArg(input.cashReceived), p_expected_subtotal: input.expectedSubtotal, p_expected_paid: input.expectedPaid });
   if (error) throw error;
-  if (!data || data.status !== 'CLOSED' || typeof data.amount !== 'number' || typeof data.change !== 'number') throw new Error('Invalid settlement response');
-  return data;
+  const settlement = jsonObject(data);
+  if (!settlement || settlement.status !== 'CLOSED' || typeof settlement.amount !== 'number' || typeof settlement.change !== 'number') throw new Error('Invalid settlement response');
+  return settlement as unknown as Settlement;
 }
 export async function fetchCashier(tenantId: string, signal: AbortSignal) {
   const [orders, tables, payments] = await Promise.all([
