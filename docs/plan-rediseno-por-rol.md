@@ -3,7 +3,7 @@
 > Documento de contexto compartido. Cada sesión de desarrollo debe leerlo completo antes de empezar
 > y trabajar **solo** en la fase que se le asignó. Si una decisión cambia, se actualiza aquí.
 >
-> Última actualización: 2026-12-08 · Estado: **fases 0, 1 y 2 hechas**; la 2 falta aplicarla en producción (ver §9, "Estado")
+> Última actualización: 2026-12-08 · Estado: **fases 0, 1 y 2 hechas** (ver §9, "Estado")
 >
 > **Regla del repo:** no se crean archivos `.md` en la raíz. La documentación va en `docs/` (versionada) y las
 > instrucciones para Claude en `.claude/CLAUDE.md`.
@@ -673,7 +673,7 @@ Las fases 0, 1 y 2 van en serie.
 |---|---|---|---|
 | 0 · Base técnica | Hecha | PR #1 (fusionado en `main`) | Verificado desde un clon limpio: `npm ci`, lint, tests, build, `db reset` y 15/15 pruebas SQL. Repo público `GueloCas/restaurant-pos-frontend`; el usuario decidió subir el historial con `.env`, que solo tiene la clave publishable. Pendiente para más adelante: CI y proteger `main` (fase 7 si no antes). Rama de integración: `develop` |
 | 1 · Espacios y rutas | Hecha | `feature/rediseno-fase-1-espacios` (PR hacia `develop`) | Lint, 43 tests y build en verde. Probado en local con las tres cuentas en 375 y 1280 px (y la cabecera de Salón en 360 px): accesos, redirecciones, selector, último espacio, cajón y sin scroll horizontal |
-| 2 · Datos para tableros | Hecha en local; **pendiente en producción** | `feature/rediseno-fase-2-datos` (sin commit) | Lint, 50 tests, build, `db reset` y 20/20 pruebas SQL en verde. Falta reparar el historial de producción, `db push`, advisors y regenerar tipos. La rama salió de `feature/rediseno-fase-1-espacios` porque `develop` aún no tenía la fase 1 |
+| 2 · Datos para tableros | Hecha y aplicada en producción | `feature/rediseno-fase-2-datos` | Lint, 50 tests, build y 20/20 pruebas SQL en verde. Historial de producción reparado y 5 migraciones aplicadas (2026-12-08). Advisors de seguridad sin avisos nuevos (queda "leaked password protection", anterior). La rama salió de `feature/rediseno-fase-1-espacios` porque `develop` aún no tenía la fase 1 |
 | 3 · Salón | Pendiente | | |
 | 4 · Caja | Pendiente | | |
 | 5 · Admin | Pendiente | | |
@@ -773,8 +773,10 @@ _(Cada sesión agrega aquí los cambios que afectan a otras fases.)_
 - Las páginas montadas como relleno conservan sus encabezados y clases antiguas.
 
 **Fase 2 (2026-12-08, rama `feature/rediseno-fase-2-datos`)**
-- Migraciones `20261208030000` a `20261208030400`, cada una con prueba y reversión. **No están en producción:** el
-  frontend que llame estas RPC fallará allí hasta que se apliquen. Las reversiones van en orden inverso.
+- Migraciones `20261208030000` a `20261208030400`, cada una con prueba y reversión, **aplicadas en producción**
+  el 2026-12-08. Las reversiones van en orden inverso.
+- El historial de producción quedó reparado (paso 10 de la fase 0): las próximas migraciones se aplican directo
+  con `npx supabase db push --linked`, siempre con confirmación.
 - Tipos de dominio en `src/features/dashboard/model.ts` (`BoardOrder`, `StaffMember`, `DaySummary`,
   `DashboardAlert`, `ActivityEvent`, `TenantSettings`); las fases 3 y 4 los importan desde ahí aunque la carpeta
   sea de la fase 5. Cambios solo aditivos sin coordinar.
@@ -782,8 +784,8 @@ _(Cada sesión agrega aquí los cambios que afectan a otras fases.)_
   (`features/staff/service.ts`), `fetchDaySummary(day, signal)` y `fetchRecentActivity(limit, signal)`
   (`features/dashboard/service.ts`). Modelo: `alertText`, `activityText`, `dashboardError`, `staleOrderHours`,
   `validStaleOrderHours`. Todavía no hay pantallas que los usen.
-- `src/lib/database.types.ts` se regeneró desde la base local. El generador local no incluye
-  `__InternalSupabase` y entrega todo en pocas líneas; se reformateó sin cambiar contenido.
+- `src/lib/database.types.ts` se regeneró desde producción (`gen types typescript --linked`). El generador
+  contra la base local entrega el archivo sin formato y sin `__InternalSupabase`.
 - Desviación: `staff_directory` sigue el patrón del repo (función definer en `private` y envoltorio invoker en
   `public`), en vez de ser definer en `public`. Las demás RPC nuevas son invoker.
 
