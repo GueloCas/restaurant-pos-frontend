@@ -36,8 +36,8 @@ turno con diferencia, una fila que cambió. No sirve para decorar, para marcar l
 para el color de un espacio.
 
 Lo que cambia **queda en ámbar hasta que se abre** (no se apaga con un temporizador). La fila se mueve a su nueva
-posición sin desaparecer y reaparecer; con `prefers-reduced-motion`, solo cambia de color. Esto lo implementan los
-tableros (fases 3 y 4); todavía no existe.
+posición sin desaparecer y reaparecer; con `prefers-reduced-motion`, solo cambia de color. En Salón ya funciona
+(`features/orders/seen.ts`); en Caja llega con la fase 4.
 
 ### Verde
 
@@ -109,6 +109,8 @@ baja de 44 px).
   (solo cobrar). Tamaños `md` y `lg`.
 - `Badge`: marca cuadrada y texto en mayúsculas; tonos de la tabla de estados.
 - `Card`, `StatTile` (rótulo sobre cifra), `PageHeader`, `Tabs`, `LoadingState`, `ErrorState`, `EmptyState`.
+- `Chips`: filtro de una opción en una fila que se desliza (zonas, categorías, "Mías / Todas").
+- `Modal` (en `src/components`): con `sheet` es una hoja inferior para el celular.
 - Clases: `buttonClass`, `cardClass`, `fieldClass`, `labelClass`, `figureClass`, `toneClass`.
 
 Foco visible: contorno de tinta de 3 px (global). Sobre un fondo de tinta, cambia el contorno a blanco.
@@ -128,7 +130,7 @@ Foco visible: contorno de tinta de 3 px (global). Sobre un fondo de tinta, cambi
 | Espacio | Navegación |
 |---|---|
 | Administración | Menú lateral fijo en escritorio; cajón deslizable en móvil |
-| Caja | Menú lateral compacto, con el pase del turno bajo la cabecera |
+| Caja | Menú lateral compacto (barra inferior bajo 768 px), con el pase del turno bajo la cabecera |
 | Salón | Barra inferior de 3 pestañas: Mis mesas, Salón, Carta |
 
 La pestaña o ítem activo se marca con tinta (peso y línea), no con ámbar. No se usa una barra superior de tinta
@@ -137,7 +139,7 @@ como navegación. Iconos: `lucide-react`.
 ## Pendiente
 
 - Pantallas actuales: heredan color, tipografía y esquinas, pero conservan sus clases; se rehacen sobre las
-  primitivas en las fases 3 a 5.
+  primitivas en las fases 3 a 5 (Salón ya está, salvo Acompañamientos y extras y la vista de impresión).
 - Páginas públicas (`Home`, `Login`, `AcceptInvitation`): fase 6.
-- Sin decidir: modo oscuro para Salón y si cada espacio tiene un color de acento en el selector (el plan lo
-  menciona; hoy no hay token y no puede ser ámbar, verde ni rojo).
+- Sin decidir: modo oscuro para Salón (fase 6).
+- Decidido (2026-12-09): el selector de espacio no tiene color de acento; muestra solo el nombre.

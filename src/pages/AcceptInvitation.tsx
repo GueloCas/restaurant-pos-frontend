@@ -19,7 +19,7 @@ export function AcceptInvitation() {
     try {
       const { error: failure } = await supabase.auth.updateUser({ password });
       if (failure) { setError('No pudimos guardar la contraseña. Usa al menos 12 caracteres y comprueba que el enlace siga vigente.'); return; }
-      navigate('/dashboard', { replace: true });
+      navigate('/inicio', { replace: true });
     } catch { setError('No pudimos conectar. Inténtalo nuevamente.'); }
     finally { setBusy(false); }
   }

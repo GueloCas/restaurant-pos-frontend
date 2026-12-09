@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Modal } from '../../components/Modal';
+import { Button, fieldClass } from '../../components/ui';
 import { cancelOrder } from './service';
 import { cancelOrderError, cancellationReasonLimit, validCancellationReason } from './model';
 
@@ -18,16 +19,16 @@ export function CancelOrder({ tenantId, orderId, tableNumber, onCancelled }: { t
     finally { busy.current = false; setSaving(false); }
   };
   return <>
-    <button type="button" onClick={() => { setOpen(true); setReason(''); setError(''); }} className="mt-5 min-h-11 cursor-pointer rounded-xl border border-danger/40 px-4 py-2 text-sm font-medium text-danger hover:bg-danger-soft">Anular pedido</button>
+    <Button variant="danger" onClick={() => { setOpen(true); setReason(''); setError(''); }}>Anular pedido</Button>
     {open && <Modal title={`Anular pedido de la mesa ${tableNumber}`} busy={saving} onClose={() => setOpen(false)}>
       <p className="mb-4 text-sm text-muted">El pedido quedará anulado y la mesa volverá a estar disponible. Esta acción no se puede deshacer. Si ya se enviaron comandas, avisa a cocina o barra.</p>
       <label htmlFor="cancel-reason" className="mb-2 block text-sm font-medium">Motivo de la anulación</label>
-      <textarea id="cancel-reason" value={reason} maxLength={cancellationReasonLimit} disabled={saving} onChange={event => setReason(event.target.value)} rows={3} placeholder="Ej.: mesa abierta por error, clientes se retiraron sin consumir" className="mb-2 w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm" />
+      <textarea id="cancel-reason" value={reason} maxLength={cancellationReasonLimit} disabled={saving} onChange={event => setReason(event.target.value)} rows={3} placeholder="Ej.: mesa abierta por error, clientes se retiraron sin consumir" className={`${fieldClass} mb-2`} />
       <p className="mb-4 text-xs text-muted">Entre 3 y {cancellationReasonLimit} caracteres. Quedará registrado en el historial.</p>
       {error && <p role="alert" className="mb-4 rounded-xl bg-danger-soft p-4 text-sm text-danger">{error}</p>}
       <div className="flex flex-wrap justify-end gap-3">
-        <button type="button" disabled={saving} onClick={() => setOpen(false)} className="min-h-11 cursor-pointer rounded-xl border border-border px-4 py-2 text-sm disabled:opacity-50">Volver</button>
-        <button type="button" disabled={saving || !valid} onClick={confirm} className="min-h-11 cursor-pointer rounded-xl bg-danger px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50">{saving ? 'Anulando…' : 'Anular pedido'}</button>
+        <Button disabled={saving} onClick={() => setOpen(false)}>Volver</Button>
+        <Button variant="danger" disabled={saving || !valid} onClick={confirm}>{saving ? 'Anulando…' : 'Anular pedido'}</Button>
       </div>
     </Modal>}
   </>;

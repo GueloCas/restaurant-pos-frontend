@@ -922,6 +922,7 @@ export type Database = {
           created_at: string | null
           id: string
           name: string
+          settings: NonNullable<Json>
           slug: string
         }
         ComputedFields: never
@@ -929,12 +930,14 @@ export type Database = {
           created_at?: string | null
           id?: string
           name: string
+          settings?: NonNullable<Json>
           slug: string
         }
         Update: {
           created_at?: string | null
           id?: string
           name?: string
+          settings?: NonNullable<Json>
           slug?: string
         }
         Relationships: []
@@ -955,6 +958,7 @@ export type Database = {
         }
         Returns: string
       }
+      admin_day_summary: { Args: { p_day?: string }; Returns: Json }
       cash_shift_state: { Args: Record<PropertyKey, never>; Returns: Json }
       close_cash_shift: {
         Args: {
@@ -970,8 +974,41 @@ export type Database = {
         Args: { p_cash: number; p_id: string }
         Returns: string
       }
+      open_orders_board: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          bill_requested: boolean
+          created_at: string
+          items_pending: number
+          items_sent: number
+          items_served: number
+          oldest_pending_at: string
+          order_id: string
+          subtotal: number
+          table_id: string
+          table_number: string
+          table_status: string
+          total_amount: number
+          waiter_id: string
+          waiter_name: string
+          zone: string
+        }[]
+      }
       open_table_order: { Args: { p_table_id: string }; Returns: string }
       order_print_data: { Args: { p_order_id: string }; Returns: Json }
+      recent_activity: {
+        Args: { p_limit?: number }
+        Returns: {
+          actor_id: string
+          actor_name: string
+          created_at: string
+          entity: string
+          entity_id: string
+          id: string
+          operation: string
+          summary: Json
+        }[]
+      }
       reconcile_dining_table: { Args: { p_table_id: string }; Returns: string }
       record_cash_movement: {
         Args: {
@@ -1031,6 +1068,15 @@ export type Database = {
           p_tip: number
         }
         Returns: Json
+      }
+      staff_directory: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          full_name: string
+          id: string
+          is_active: boolean
+          role: string
+        }[]
       }
       update_staff_profile: {
         Args: {

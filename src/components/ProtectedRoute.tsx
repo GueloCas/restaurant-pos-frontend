@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/auth-context';
-import { hasPermission, type Permission } from '../lib/permissions';
+import { canUseWorkspace, defaultWorkspace, workspacePath, type Workspace } from '../lib/workspaces';
 import { Brand } from './Brand';
 
-export function ProtectedRoute({ children, permission }: { children: ReactNode; permission?: Permission }) {
+export function ProtectedRoute({ children, workspace }: { children: ReactNode; workspace?: Workspace }) {
   const { session, profile, loading, authError, retryAuth, signOut } = useAuth();
   const [leaving, setLeaving] = useState(false);
   const [exitError, setExitError] = useState('');
@@ -31,8 +31,7 @@ export function ProtectedRoute({ children, permission }: { children: ReactNode; 
       </section>
     </main>
   );
-  if (permission && !hasPermission(profile.role, permission)) return (
-    <main className="mx-auto max-w-lg px-6 py-20"><h1 className="text-2xl">No tienes acceso a esta sección</h1><p className="mb-6 text-muted">Tu rol no permite realizar esta operación.</p><Link to="/dashboard" className="font-medium text-primary underline">Volver al panel</Link></main>
-  );
+  // Un espacio no permitido lleva al inicio del espacio por defecto, sin pantalla de "sin acceso".
+  if (workspace && !canUseWorkspace(profile.role, workspace)) return <Navigate to={workspacePath(defaultWorkspace(profile.role))} replace />;
   return children;
 }

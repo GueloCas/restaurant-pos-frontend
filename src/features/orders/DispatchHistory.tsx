@@ -11,7 +11,7 @@ export function DispatchHistory({ jobs }: { jobs: PrintJob[] }) {
   return (
     <section aria-labelledby="dispatch-history" className="mt-6 rounded-2xl border border-border bg-surface p-6">
       <h2 id="dispatch-history" className="mb-2 text-xl">Comandas</h2>
-      <p className="mb-5 text-sm text-muted">El estado de impresión se confirma mediante el servicio de impresoras. Usa “Actualizar mesa” para consultar cambios.</p>
+      <p className="mb-5 text-sm text-muted">El estado de impresión se confirma mediante el servicio de impresoras.</p>
       {!jobs.length ? <p className="text-sm text-muted">Todavía no se enviaron comandas para este pedido.</p>
         : <ul className="divide-y divide-border">{jobs.map(job => {
           const state = jobLabels[job.status] ?? { label: 'Estado desconocido', color: 'bg-background text-muted' };

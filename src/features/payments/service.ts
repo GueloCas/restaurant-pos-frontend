@@ -26,6 +26,13 @@ export async function settleOrder(input: { orderId: string; paymentId: string; m
   if (!settlement || settlement.status !== 'CLOSED' || typeof settlement.amount !== 'number' || typeof settlement.change !== 'number') throw new Error('Invalid settlement response');
   return settlement as unknown as Settlement;
 }
+/** Mesa de un pedido, o null si el pedido no existe para este restaurante. */
+export async function fetchOrderTableId(tenantId: string, orderId: string, signal: AbortSignal): Promise<string | null> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId)) return null;
+  const { data, error } = await supabase.from('orders').select('table_id').eq('tenant_id', tenantId).eq('id', orderId).abortSignal(signal).maybeSingle();
+  if (error) throw error;
+  return data?.table_id ?? null;
+}
 export async function fetchCashier(tenantId: string, signal: AbortSignal) {
   const [orders, tables, payments] = await Promise.all([
     supabase.from('orders').select('id, table_id, subtotal, total_amount, created_at').eq('tenant_id', tenantId).eq('status', 'OPEN').order('created_at').abortSignal(signal),

@@ -3,32 +3,62 @@ import { lazy } from 'react';
 import { ProtectedRoute } from '../components/ProtectedRoute';
 import { Home } from '../pages/Home';
 import { Login } from '../pages/Login';
-import { Dashboard } from '../pages/Dashboard';
-import { POSLayout } from '../layouts/POSLayout';
 import { AcceptInvitation } from '../pages/AcceptInvitation';
+import { AdminLayout } from '../workspaces/admin/AdminLayout';
+import { SalonLayout } from '../workspaces/salon/SalonLayout';
+import { CajaLayout } from '../workspaces/caja/CajaLayout';
+import { Summary } from '../workspaces/admin/pages/Summary';
+import { Settings } from '../workspaces/admin/pages/Settings';
+import { HomeRedirect, LegacyRedirect } from './redirects';
 const StaffPage = lazy(() => import('../features/staff/StaffPage').then(module => ({ default: module.StaffPage })));
 const SalesPage = lazy(() => import('../features/sales/SalesPage').then(module => ({ default: module.SalesPage })));
-const CatalogPage = lazy(() => import('../features/catalog/CatalogPage').then(module => ({ default: module.CatalogPage })));
+const MenuPage = lazy(() => import('../workspaces/MenuPage').then(module => ({ default: module.MenuPage })));
 const TablesPage = lazy(() => import('../features/tables/TablesPage').then(module => ({ default: module.TablesPage })));
-const TableDetailPage = lazy(() => import('../features/tables/TableDetailPage').then(module => ({ default: module.TableDetailPage })));
 const CashierPage = lazy(() => import('../features/payments/CashierPage').then(module => ({ default: module.CashierPage })));
-const ModifiersPage = lazy(() => import('../features/modifiers/ModifiersPage').then(module => ({ default: module.ModifiersPage })));
+const Checkout = lazy(() => import('../workspaces/caja/pages/Checkout').then(module => ({ default: module.Checkout })));
+const Shift = lazy(() => import('../workspaces/caja/pages/Shift').then(module => ({ default: module.Shift })));
+const MyTables = lazy(() => import('../workspaces/salon/pages/MyTables').then(module => ({ default: module.MyTables })));
+const Floor = lazy(() => import('../workspaces/salon/pages/Floor').then(module => ({ default: module.Floor })));
+const OrderScreen = lazy(() => import('../workspaces/salon/pages/OrderScreen').then(module => ({ default: module.OrderScreen })));
+const SalonMenu = lazy(() => import('../workspaces/salon/pages/Menu').then(module => ({ default: module.Menu })));
+
+const legacyRoutes = ['/dashboard', '/mesas', '/mesas/:tableId', '/ventas', '/catalogo', '/catalogo/opciones', '/empleados'];
 
 export const PageRouter = () => (
   <Routes>
     <Route path="/" element={<Home />} />
     <Route path="/login" element={<Login />} />
     <Route path="/aceptar-invitacion" element={<AcceptInvitation />} />
-    <Route element={<ProtectedRoute><POSLayout /></ProtectedRoute>}>
-      <Route path="/dashboard" element={<Dashboard />} />
-      <Route path="/ventas" element={<ProtectedRoute permission="viewSalesHistory"><SalesPage /></ProtectedRoute>} />
-      <Route path="/empleados" element={<ProtectedRoute permission="manageStaff"><StaffPage /></ProtectedRoute>} />
-      <Route path="/mesas" element={<ProtectedRoute permission="viewTables"><TablesPage /></ProtectedRoute>} />
-      <Route path="/mesas/:tableId" element={<ProtectedRoute permission="viewTables"><TableDetailPage /></ProtectedRoute>} />
-      <Route path="/catalogo" element={<ProtectedRoute permission="viewCatalog"><CatalogPage /></ProtectedRoute>} />
-      <Route path="/catalogo/opciones" element={<ProtectedRoute permission="viewCatalog"><ModifiersPage /></ProtectedRoute>} />
-      <Route path="/caja" element={<ProtectedRoute permission="collectPayments"><CashierPage /></ProtectedRoute>} />
+    <Route path="/inicio" element={<ProtectedRoute><HomeRedirect /></ProtectedRoute>} />
+
+    <Route path="/admin" element={<ProtectedRoute workspace="admin"><AdminLayout /></ProtectedRoute>}>
+      <Route index element={<Summary />} />
+      <Route path="salon" element={<TablesPage />} />
+      <Route path="carta" element={<MenuPage />} />
+      <Route path="equipo" element={<StaffPage />} />
+      <Route path="ventas" element={<SalesPage />} />
+      <Route path="configuracion" element={<Settings />} />
+      <Route path="*" element={<Navigate to="/admin" replace />} />
     </Route>
+
+    <Route path="/salon" element={<ProtectedRoute workspace="salon"><SalonLayout /></ProtectedRoute>}>
+      <Route index element={<MyTables />} />
+      <Route path="mesas" element={<Floor />} />
+      <Route path="mesas/:tableId" element={<OrderScreen />} />
+      <Route path="carta" element={<SalonMenu />} />
+      <Route path="*" element={<Navigate to="/salon" replace />} />
+    </Route>
+
+    <Route path="/caja" element={<ProtectedRoute workspace="caja"><CajaLayout /></ProtectedRoute>}>
+      <Route index element={<CashierPage />} />
+      <Route path="cobro/:orderId" element={<Checkout />} />
+      <Route path="turno" element={<Shift />} />
+      <Route path="ventas" element={<SalesPage />} />
+      <Route path="disponibilidad" element={<MenuPage />} />
+      <Route path="*" element={<Navigate to="/caja" replace />} />
+    </Route>
+
+    {legacyRoutes.map(path => <Route key={path} path={path} element={<ProtectedRoute><LegacyRedirect /></ProtectedRoute>} />)}
     <Route path="*" element={<Navigate to="/" replace />} />
   </Routes>
 );
