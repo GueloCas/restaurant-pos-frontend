@@ -1,7 +1,8 @@
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
 import { Brand } from '../../components/Brand';
-import { labelClass } from '../../components/ui';
 import { useAuth } from '../../context/auth-context';
+import { fetchShifts, type ShiftState } from '../../features/shifts/service';
+import { useResource } from '../../lib/useResource';
 import { navFor } from '../../lib/workspaces';
 import { AccountMenu } from '../AccountMenu';
 import { ModeBadge } from '../ModeBadge';
@@ -9,11 +10,19 @@ import { NavList } from '../NavList';
 import { useRememberWorkspace } from '../storage';
 import { SkipLink, WorkspaceMain } from '../WorkspaceMain';
 import { WorkspaceSwitcher } from '../WorkspaceSwitcher';
+import { CajaShiftContext } from './shift';
+import { ShiftPass } from './ShiftPass';
 
 export function CajaLayout() {
   const { profile } = useAuth();
   useRememberWorkspace('caja');
   const items = profile ? navFor('caja', profile.role) : [];
+  const resource = useResource(profile?.tenant_id ?? null, signal => fetchShifts(signal), { refreshMs: 15_000 });
+  // Si una recarga falla, la barra y las pantallas conservan el último estado conocido.
+  const [known, setKnown] = useState<ShiftState | null>(null);
+  if (resource.data && resource.data !== known) setKnown(resource.data);
+  const [movements, setMovements] = useState(0);
+  const shift = { data: resource.data ?? known, error: resource.error, reload: resource.reload };
   return <div data-space="caja" className="flex min-h-svh flex-col md:flex-row">
     <SkipLink />
     <aside className="sticky top-0 hidden h-svh w-24 shrink-0 flex-col gap-3 border-r border-border bg-surface px-2 py-3 md:flex print:hidden">
@@ -31,15 +40,13 @@ export function CajaLayout() {
         <ModeBadge workspace="caja" />
         <AccountMenu position="down-right" className="ml-auto" />
       </header>
-      {/* Espacio reservado para el pase del turno: la fase 4 lo llena con apertura, efectivo y acciones. */}
-      <div data-slot="shift-pass" className="flex min-h-row items-center justify-between gap-3 border-b border-border bg-surface px-pad py-2 print:hidden">
-        <div>
-          <p className={`m-0 ${labelClass}`}>Turno</p>
-          <Link to="/caja/turno" className="inline-flex min-h-control items-center font-semibold underline">Ver estado del turno</Link>
+      <CajaShiftContext value={shift}>
+        <div data-slot="shift-pass" className="flex min-h-row items-center gap-3 border-b border-border bg-surface px-pad py-2 md:sticky md:top-0 md:z-20 print:hidden">
+          <ShiftPass onMovement={() => setMovements(value => value + 1)} />
+          <ModeBadge workspace="caja" className="hidden shrink-0 md:inline-flex" />
         </div>
-        <ModeBadge workspace="caja" className="hidden md:inline-flex" />
-      </div>
-      <WorkspaceMain />
+        <WorkspaceMain context={movements} />
+      </CajaShiftContext>
       <div className="sticky bottom-0 z-20 border-t border-border bg-surface md:hidden print:hidden"><NavList items={items} variant="bottom" /></div>
     </div>
   </div>;

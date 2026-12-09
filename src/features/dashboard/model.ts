@@ -19,6 +19,8 @@ export interface BoardOrder {
   /** Cuándo se agregó la línea pendiente más antigua; null si no hay pendientes. */
   oldest_pending_at: string | null;
   bill_requested: boolean;
+  /** Cuándo se pidió la cuenta; null sin cuenta pedida o si no quedó registro de la hora. */
+  bill_requested_at: string | null;
 }
 
 /** Fila de staff_directory(). Sin correos. */

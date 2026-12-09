@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Button, fieldClass } from '../../components/ui';
 import { refundPayment } from './service';
 import { shiftError } from '../shifts/model';
 import { money } from '../../lib/format';
@@ -22,9 +23,9 @@ export function RefundForm({ paymentId, amount, onCancel, onSaved, onBusy }: { p
   return <form onSubmit={submit} className="mt-5 space-y-4 rounded-xl border border-warning/30 bg-warning-soft p-4">
     <h4 className="font-semibold">Registrar devolución completa</h4>
     <p className="text-sm">Importe: {money.format(amount)}. Este registro no realiza movimientos bancarios y no se puede deshacer desde la aplicación.</p>
-    <label className="block text-sm">Motivo<textarea autoFocus required minLength={3} maxLength={500} disabled={busy} value={reason} onChange={event => setReason(event.target.value)} className="mt-2 w-full rounded-xl border border-border bg-surface p-3" /></label>
+    <label className="block text-sm">Motivo<textarea autoFocus required minLength={3} maxLength={500} disabled={busy} value={reason} onChange={event => setReason(event.target.value)} className={`${fieldClass} mt-2`} /></label>
     <label className="flex items-start gap-3 text-sm"><input type="checkbox" required disabled={busy} checked={confirmed} onChange={event => setConfirmed(event.target.checked)} className="mt-1" />Confirmo que el importe ya fue devuelto al cliente.</label>
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-    <div className="flex flex-wrap gap-3"><button disabled={busy || !confirmed || reason.trim().length < 3} className="min-h-11 rounded-xl bg-primary px-4 py-2 text-sm text-white disabled:opacity-50">{busy ? 'Registrando…' : 'Confirmar devolución'}</button><button type="button" disabled={busy} onClick={onCancel} className="min-h-11 rounded-xl border border-border bg-surface px-4 py-2 text-sm disabled:opacity-50">Cancelar</button></div>
+    <div className="flex flex-wrap gap-3"><Button type="submit" variant="primary" disabled={busy || !confirmed || reason.trim().length < 3}>{busy ? 'Registrando…' : 'Confirmar devolución'}</Button><Button disabled={busy} onClick={onCancel}>Cancelar</Button></div>
   </form>;
 }

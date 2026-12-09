@@ -36,8 +36,8 @@ turno con diferencia, una fila que cambió. No sirve para decorar, para marcar l
 para el color de un espacio.
 
 Lo que cambia **queda en ámbar hasta que se abre** (no se apaga con un temporizador). La fila se mueve a su nueva
-posición sin desaparecer y reaparecer; con `prefers-reduced-motion`, solo cambia de color. En Salón ya funciona
-(`features/orders/seen.ts`); en Caja llega con la fase 4.
+posición sin desaparecer y reaparecer; con `prefers-reduced-motion`, solo cambia de color. Funciona en Salón y en
+Caja (`features/orders/seen.ts`).
 
 ### Verde
 
@@ -109,7 +109,8 @@ baja de 44 px).
   (solo cobrar). Tamaños `md` y `lg`.
 - `Badge`: marca cuadrada y texto en mayúsculas; tonos de la tabla de estados.
 - `Card`, `StatTile` (rótulo sobre cifra), `PageHeader`, `Tabs`, `LoadingState`, `ErrorState`, `EmptyState`.
-- `Chips`: filtro de una opción en una fila que se desliza (zonas, categorías, "Mías / Todas").
+- `Chips`: filtro de una opción en una fila que se desliza (zonas, categorías, "Mías / Todas"); con `wrap` salta de
+  línea (propina y medio de pago).
 - `Modal` (en `src/components`): con `sheet` es una hoja inferior para el celular.
 - Clases: `buttonClass`, `cardClass`, `fieldClass`, `labelClass`, `figureClass`, `toneClass`.
 
@@ -123,7 +124,9 @@ Foco visible: contorno de tinta de 3 px (global). Sobre un fondo de tinta, cambi
   apiladas **en el mismo orden**.
 - **Pase del turno:** franja `surface` a todo el ancho con segmentos separados por línea punteada de 2 px
   (`border-r-2 border-dotted border-border`); en cada uno, `labelClass` arriba y `figureClass text-figure` abajo.
-  Los botones del turno van al final. En Caja va bajo la cabecera (fase 4).
+  Los botones del turno van al final. En Caja va bajo la cabecera (`workspaces/caja/ShiftPass.tsx`); fijo arriba
+  desde 768 px, y en el celular los segmentos van en tres columnas con los botones debajo.
+- **Interruptor** (Agotados): `role="switch"` con el estado escrito al lado; encendido en tinta, agotado en rojo.
 
 ## Navegación
 
@@ -139,7 +142,7 @@ como navegación. Iconos: `lucide-react`.
 ## Pendiente
 
 - Pantallas actuales: heredan color, tipografía y esquinas, pero conservan sus clases; se rehacen sobre las
-  primitivas en las fases 3 a 5 (Salón ya está, salvo Acompañamientos y extras y la vista de impresión).
+  primitivas en las fases 3 a 5 (Salón y Caja ya están, salvo Acompañamientos y extras y la vista de impresión).
 - Páginas públicas (`Home`, `Login`, `AcceptInvitation`): fase 6.
 - Sin decidir: modo oscuro para Salón (fase 6).
 - Decidido (2026-12-09): el selector de espacio no tiene color de acento; muestra solo el nombre.

@@ -1,13 +1,17 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useAuth } from '../../context/auth-context';
+import { useRef, useState, type FormEvent } from 'react';
 import { Modal } from '../../components/Modal';
+import { Button, Chips, fieldClass, figureClass } from '../../components/ui';
+import { useAuth } from '../../context/auth-context';
+import { dateTime, money } from '../../lib/format';
+import { useResource } from '../../lib/useResource';
 import { validPesos } from '../payments/model';
 import { shiftError } from './model';
 import { fetchMovements, recordMovement } from './service';
-import { money, dateTime as date } from '../../lib/format';
 
-const button = 'min-h-11 rounded-xl border border-border px-4 py-2 text-sm font-medium text-primary hover:bg-primary-soft disabled:opacity-50';
-export function MovementForm({ shiftId, kind, expected, onClose, onSaved }: { shiftId: string; kind: 'IN' | 'OUT'; expected: number; onClose: () => void; onSaved: () => void }) {
+type Kind = 'IN' | 'OUT';
+
+export function MovementModal({ shiftId, expected, onClose, onSaved }: { shiftId: string; expected: number; onClose: () => void; onSaved: () => void }) {
+  const [kind, setKind] = useState<Kind>('IN');
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
   const [confirmed, setConfirmed] = useState(false);
@@ -27,35 +31,42 @@ export function MovementForm({ shiftId, kind, expected, onClose, onSaved }: { sh
     catch (failure) { setError(shiftError(failure)); }
     finally { lock.current = false; setBusy(false); }
   }
-  const field = 'mt-2 min-h-11 w-full rounded-xl border border-border bg-surface px-3 py-2';
-  return <Modal title={kind === 'IN' ? 'Ingreso de efectivo' : 'Retiro de efectivo'} busy={busy} onClose={onClose}><form onSubmit={submit} className="space-y-5">
-    <p className="text-sm text-muted">Efectivo esperado disponible: {money.format(expected)}. Este movimiento modifica el efectivo del turno y queda registrado con tu nombre y su motivo.</p>
-    <label className="block text-sm">Importe (CLP)<input autoFocus required type="number" min="1" max={kind === 'OUT' ? Math.max(0, expected) : 1000000000000} step="1" disabled={busy} value={amount} onChange={event => setAmount(event.target.value)} className={field} /></label>
-    <label className="block text-sm">Motivo<textarea required minLength={3} maxLength={500} disabled={busy} value={reason} onChange={event => setReason(event.target.value)} placeholder={kind === 'IN' ? 'Ej.: fondo adicional para vuelto' : 'Ej.: compra de insumos o retiro de seguridad'} className={field} /></label>
-    {valid && <p className="text-sm font-medium">Efectivo esperado después: {money.format(expected + (kind === 'IN' ? value : -value))}</p>}
-    <label className="flex gap-3 text-sm"><input type="checkbox" required disabled={busy} checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />Confirmo que el efectivo fue {kind === 'IN' ? 'ingresado a' : 'retirado de'} la caja.</label>
-    {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-    <button disabled={busy || !valid || !confirmed} className={button}>{busy ? 'Registrando…' : kind === 'IN' ? 'Registrar ingreso' : 'Registrar retiro'}</button>
+  return <Modal title="Movimiento de efectivo" busy={busy} onClose={onClose}><form onSubmit={submit} className="flex flex-col gap-4">
+    <Chips<Kind> label="Tipo de movimiento" value={kind} onChange={next => { if (!busy) { setKind(next); setConfirmed(false); setError(''); } }} items={[{ value: 'IN', label: 'Ingreso' }, { value: 'OUT', label: 'Retiro' }]} />
+    <p className="m-0 text-sm text-muted">Efectivo esperado: {money.format(expected)}. El movimiento queda registrado con tu nombre y su motivo.</p>
+    <label className="text-sm font-semibold">Importe (CLP)
+      <input autoFocus required type="number" inputMode="numeric" min="1" max={kind === 'OUT' ? Math.max(0, expected) : 1000000000000} step="1" disabled={busy} value={amount} onChange={event => setAmount(event.target.value)} className={`${fieldClass} mt-2`} />
+    </label>
+    <label className="text-sm font-semibold">Motivo
+      <textarea required minLength={3} maxLength={500} disabled={busy} value={reason} onChange={event => setReason(event.target.value)} placeholder={kind === 'IN' ? 'Ej.: fondo adicional para vuelto' : 'Ej.: compra de insumos o retiro de seguridad'} className={`${fieldClass} mt-2`} />
+    </label>
+    {kind === 'OUT' && validPesos(value) && value > expected && <p role="alert" className="m-0 text-sm text-danger">El retiro supera el efectivo esperado.</p>}
+    {valid && <p className="m-0 text-sm font-semibold">Efectivo esperado después: {money.format(expected + (kind === 'IN' ? value : -value))}</p>}
+    <label className="flex min-h-control items-center gap-3 text-sm"><input type="checkbox" required disabled={busy} checked={confirmed} onChange={event => setConfirmed(event.target.checked)} className="size-5 shrink-0" />Confirmo que el efectivo fue {kind === 'IN' ? 'ingresado a' : 'retirado de'} la caja.</label>
+    {error && <p role="alert" className="m-0 rounded-lg bg-danger-soft p-3 text-sm text-danger">{error}</p>}
+    <Button type="submit" variant="primary" size="lg" disabled={busy || !valid || !confirmed}>{busy ? 'Registrando…' : kind === 'IN' ? 'Registrar ingreso' : 'Registrar retiro'}</Button>
   </form></Modal>;
 }
-export function MovementList({ shiftId }: { shiftId: string }) {
+
+/** `version` cambia cuando se registra un movimiento, para volver a cargar la lista. */
+export function MovementList({ shiftId, version = 0 }: { shiftId: string; version?: number }) {
   const { profile } = useAuth();
-  const [data, setData] = useState<Awaited<ReturnType<typeof fetchMovements>> | null>(null);
   const [page, setPage] = useState(0);
-  const [error, setError] = useState(false);
-  const [revision, setRevision] = useState(0);
   const tenantId = profile?.tenant_id;
-  useEffect(() => {
-    if (!tenantId) return;
-    const controller = new AbortController();
-    void fetchMovements(tenantId, shiftId, page, controller.signal).then(result => { if (!controller.signal.aborted) setData(result); }).catch(() => { if (!controller.signal.aborted) setError(true); });
-    return () => controller.abort();
-  }, [tenantId, shiftId, page, revision]);
-  function changePage(next: number) { setData(null); setError(false); setPage(next); }
-  return <section aria-label="Ingresos y retiros del turno" className="mt-6 border-t border-border pt-5"><h3 className="text-base">Ingresos y retiros de efectivo</h3>
-    {error ? <div role="alert"><p className="mt-3 text-sm text-danger">No pudimos cargar los movimientos.</p><button className={button + ' mt-3'} onClick={() => { setError(false); setRevision(value => value + 1); }}>Reintentar</button></div> : !data ? <p role="status" className="mt-3 text-sm text-muted">Cargando movimientos…</p> : <>
-      {data.rows.length ? <ul className="mt-3 divide-y divide-border">{data.rows.map(item => <li key={item.id} className="py-4"><div className="flex justify-between gap-4 text-sm font-medium"><p>{item.kind === 'IN' ? 'Ingreso' : 'Retiro'}</p><p className="tabular-nums">{item.kind === 'IN' ? '+' : '−'}{money.format(item.amount)}</p></div><p className="mt-2 whitespace-pre-wrap break-words text-sm">{item.reason}</p><p className="mt-2 text-xs text-muted">{date.format(new Date(item.created_at))} · {item.recorded_by_name}</p></li>)}</ul> : <p className="mt-3 text-sm text-muted">Este turno no tiene ingresos ni retiros registrados.</p>}
-      {data.count > 20 && <div className="mt-4 flex flex-wrap items-center gap-3"><button disabled={page === 0} className={button} onClick={() => changePage(page - 1)}>Anterior</button><p className="text-xs text-muted">Página {page + 1} de {Math.ceil(data.count / 20)}</p><button disabled={(page + 1) * 20 >= data.count} className={button} onClick={() => changePage(page + 1)}>Siguiente</button></div>}
-    </>}
-  </section>;
+  const movements = useResource(tenantId ? `${shiftId}:${page}:${version}` : null, signal => fetchMovements(tenantId!, shiftId, page, signal));
+  const data = movements.data;
+  if (movements.error) return <div role="alert" className="p-pad"><p className="m-0 mb-3 text-sm text-danger">No pudimos cargar los movimientos.</p><Button onClick={movements.reload}>Reintentar</Button></div>;
+  if (!data) return <p role="status" className="m-0 p-pad text-sm text-muted">Cargando movimientos…</p>;
+  return <>
+    {data.rows.length ? <ul className="m-0 list-none divide-y divide-border-soft p-0">{data.rows.map(item => <li key={item.id} className="px-pad py-3">
+      <div className="flex justify-between gap-4 font-semibold"><span>{item.kind === 'IN' ? 'Ingreso' : 'Retiro'}</span><span className={figureClass}>{item.kind === 'IN' ? '+' : '−'}{money.format(item.amount)}</span></div>
+      <p className="m-0 whitespace-pre-wrap break-words text-sm">{item.reason}</p>
+      <p className="m-0 text-sm text-muted">{dateTime.format(new Date(item.created_at))} · {item.recorded_by_name}</p>
+    </li>)}</ul> : <p className="m-0 p-pad text-sm text-muted">Este turno no tiene ingresos ni retiros.</p>}
+    {data.count > 20 && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-soft p-pad">
+      <Button disabled={page === 0} onClick={() => setPage(page - 1)}>Anterior</Button>
+      <p className="m-0 text-sm text-muted">Página {page + 1} de {Math.ceil(data.count / 20)}</p>
+      <Button disabled={(page + 1) * 20 >= data.count} onClick={() => setPage(page + 1)}>Siguiente</Button>
+    </div>}
+  </>;
 }

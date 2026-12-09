@@ -3,7 +3,8 @@
 > Documento de contexto compartido. Cada sesión de desarrollo debe leerlo completo antes de empezar
 > y trabajar **solo** en la fase que se le asignó. Si una decisión cambia, se actualiza aquí.
 >
-> Última actualización: 2026-12-09 · Estado: **fases 0 a 3 hechas** (ver §9, "Estado")
+> Última actualización: 2026-12-09 · Estado: **fases 0 a 4 hechas**; la migración de la 4 falta aplicarla en
+> producción (ver §9, "Estado")
 >
 > **Regla del repo:** no se crean archivos `.md` en la raíz. La documentación va en `docs/` (versionada) y las
 > instrucciones para Claude en `.claude/CLAUDE.md`.
@@ -675,7 +676,7 @@ Las fases 0, 1 y 2 van en serie.
 | 1 · Espacios y rutas | Hecha | `feature/rediseno-fase-1-espacios` (PR hacia `develop`) | Lint, 43 tests y build en verde. Probado en local con las tres cuentas en 375 y 1280 px (y la cabecera de Salón en 360 px): accesos, redirecciones, selector, último espacio, cajón y sin scroll horizontal |
 | 2 · Datos para tableros | Hecha y aplicada en producción | `feature/rediseno-fase-2-datos` | Lint, 50 tests, build y 20/20 pruebas SQL en verde. Historial de producción reparado y 5 migraciones aplicadas (2026-12-08). Advisors de seguridad sin avisos nuevos (queda "leaked password protection", anterior). La rama salió de `feature/rediseno-fase-1-espacios` porque `develop` aún no tenía la fase 1 |
 | 3 · Salón | Hecha | `feature/rediseno-fase-3-salon` | Lint, 59 tests y build en verde; sin cambios en la base. Probado en local en 375 px con mesero (flujo completo y pedido ajeno en consulta, rechazado también por la base) y con admin en modo Salón. Mis mesas también en 1280 px |
-| 4 · Caja | Pendiente | | |
+| 4 · Caja | Hecha; migración sin aplicar en producción | `feature/rediseno-fase-4-caja` | Lint, 64 tests, build y 21/21 pruebas SQL en verde. Probado en local con cajero y admin en 375 y 1280 px: efectivo con vuelto, tarjeta con 10 %, doble clic y reintento sin duplicar, bloqueo sin turno, devolución solo del admin, movimiento y cierre con diferencia |
 | 5 · Admin | Pendiente | | |
 | 6 · Diseño visual | Pendiente | | |
 | 7 · Tiempo real y pulido | Pendiente | | |
@@ -872,4 +873,37 @@ _(Cada sesión agrega aquí los cambios que afectan a otras fases.)_
 - Configuración (D5): se guarda con un `update` a `tenants.settings` (la RLS solo deja al admin de ese
   restaurante; la base exige un entero entre 1 y 168). Al guardar, conserva las otras claves del objeto y confirma
   que se actualizó una fila: para otros roles el `update` no da error, afecta 0 filas.
+
+**Fase 4 (2026-12-09, rama `feature/rediseno-fase-4-caja`)**
+- Migración `20261209010000_order_bill_requested_at` (con prueba y reversión): columna `orders.bill_requested_at`,
+  la fija `request_order_bill` y `open_orders_board` la devuelve (campo nuevo al final) y ordena por ella las
+  cuentas pedidas. El trigger `guard_bill_requested_at` impide que un cliente la elija, borre o mueva. Pedir la
+  cuenta otra vez conserva la hora; si la mesa había vuelto a "ocupada", la renueva.
+- Cuentas pedidas antes de la migración: se rellenan desde `operation_events` (último paso de la mesa a
+  "Cuenta solicitada"). Ese relleno agrega eventos de auditoría sin autor sobre `orders`; no edita ninguno. Sin
+  registro, queda `null` y la cola muestra la espera "desde que se abrió".
+- **Aplicar la migración antes de publicar este frontend.** Hasta entonces `database.types.ts` tiene los dos
+  campos agregados a mano; se regenera desde producción después del `db push`.
+- Pantallas en `src/workspaces/caja/pages/`: `Queue`, `Checkout`, `Shift`, `ShiftSales`, `Availability`. La barra
+  es `ShiftPass`, el bloqueo sin turno es `ShiftRequired` y el estado del turno se comparte con `useCajaShift`.
+- Se borraron `TableDetailPage`, `OrderEditor`, `CheckoutPanel`, `CashierPage` y `ShiftPanel`.
+- Desviaciones: en la cola, los pedidos que no se pueden cobrar dicen "Revisar" (sin verde) en vez de "Cobrar";
+  Ventas del turno lee `payments` por `cash_shift_id` en lugar de `sales_history`, que solo filtra por fecha (un
+  turno puede cruzar la medianoche o compartir día con otro); tras cobrar, se vuelve a la cola con un botón, para
+  que no se pierda el vuelto. Sin turno abierto, Ventas del turno queda vacía.
+- Cambios aditivos en lo compartido: `Chips` acepta `wrap`, `OrderPrint` acepta `label`, `WorkspaceMain` acepta
+  `context` y `BoardOrder` tiene `bill_requested_at`. `requestBill`, `paymentError` y `settle_order` no cambiaron.
+
+**Para la fase 5 (desde la fase 4)**
+- El detalle de un pedido cobrado (con devoluciones) salió de `SalesPage` a
+  `features/sales/SaleDetailModal.tsx`; lo usan `/admin/ventas` y `/caja/ventas`. `RefundForm` usa `Button`. Caja
+  depende de ambos: si cambian, revisar `ShiftSales`.
+- `/caja/ventas` ya no es `SalesPage`: el historial por fechas queda solo en `/admin/ventas`.
+- "Cierres de caja": reutiliza `features/shifts/ShiftHistory` (recibe `cash_shift_state().history`, últimos 20),
+  `ShiftTotalsTable` y `MovementList`.
+- `MenuPage` queda solo en `/admin/carta`. `/caja/disponibilidad` usa `workspaces/caja/pages/Availability`, que
+  muestra `ModifiersPage` con `?tab=opciones` (también lo usa Salón): al integrarla en Administración, mantenerla
+  utilizable desde ambos. `ModifiersPage` conserva sus clases antiguas y el enlace "Volver al catálogo".
+- La alerta de pedidos o la actividad del admin pueden usar `bill_requested_at` si necesitan la espera de una
+  cuenta; `admin_day_summary` no cambió.
 
