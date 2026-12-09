@@ -11,7 +11,7 @@ export const Home = () => {
 
       <div style={{ marginTop: '24px' }}>
         {session ? (
-          <Link to="/dashboard">Ir al Dashboard</Link>
+          <Link to="/inicio">Ir a mi espacio de trabajo</Link>
         ) : (
           <Link to="/login" style={{ fontSize: '18px', fontWeight: 'bold' }}>
             Iniciar sesión

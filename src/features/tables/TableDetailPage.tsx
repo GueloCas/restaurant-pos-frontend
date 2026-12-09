@@ -17,11 +17,15 @@ import { money as currency } from '../../lib/format';
 type TableDetail = Awaited<ReturnType<typeof fetchTableDetail>>;
 const validId = (value: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 
-export function TableDetailPage() {
-  const { tableId = '' } = useParams();
-  return <TableDetailContent key={tableId} tableId={tableId} />;
+interface BackLink { to: string; label: string }
+const backToTables: BackLink = { to: '/salon/mesas', label: '← Volver a mesas' };
+
+export function TableDetailPage({ tableId: given, back = backToTables }: { tableId?: string; back?: BackLink }) {
+  const params = useParams();
+  const tableId = given ?? params.tableId ?? '';
+  return <TableDetailContent key={tableId} tableId={tableId} back={back} />;
 }
-function TableDetailContent({ tableId }: { tableId: string }) {
+function TableDetailContent({ tableId, back }: { tableId: string; back: BackLink }) {
   const { profile, user } = useAuth();
   const [detail, setDetail] = useState<TableDetail | null>(null);
   const [error, setError] = useState('');
@@ -67,7 +71,7 @@ function TableDetailContent({ tableId }: { tableId: string }) {
   };
 
   return (<>
-    <Link to="/mesas" className="mb-6 inline-flex min-h-11 items-center rounded-lg text-sm font-medium text-primary hover:underline">← Volver a mesas</Link>
+    <Link to={back.to} className="mb-6 inline-flex min-h-11 items-center rounded-lg text-sm font-medium text-primary hover:underline">{back.label}</Link>
     {notice && <p role="status" className="mb-6 rounded-xl bg-primary-soft p-4 text-sm text-primary">{notice}</p>}
     {!validId(tableId) || (detail && !detail.table) ? <section className="rounded-2xl border border-border bg-surface p-8"><h1 className="m-0 mb-3 text-2xl">Mesa no encontrada</h1><p className="text-sm text-muted">La mesa no existe o no pertenece a tu restaurante.</p></section>
       : error ? <section role="alert" className="rounded-2xl border border-danger/20 bg-surface p-8"><h1 className="m-0 mb-3 text-2xl">No pudimos cargar la mesa</h1><p className="mb-5 text-sm text-muted">{error}</p><button type="button" onClick={refresh} className="min-h-11 cursor-pointer rounded-xl bg-primary px-4 py-2 text-sm font-medium text-white">Reintentar</button></section>
