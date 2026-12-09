@@ -1,7 +1,7 @@
 export const tableStates = {
-  AVAILABLE: { label: 'Disponible', color: 'bg-primary-soft text-primary' },
-  OCCUPIED: { label: 'Ocupada', color: 'bg-info-soft text-info' },
-  BILL_REQUESTED: { label: 'Cuenta solicitada', color: 'bg-warning-soft text-warning' },
+  AVAILABLE: { label: 'Disponible', color: 'bg-background text-state-free' },
+  OCCUPIED: { label: 'Ocupada', color: 'bg-go-soft text-state-service' },
+  BILL_REQUESTED: { label: 'Cuenta solicitada', color: 'bg-warning-soft text-state-bill' },
 };
 export function tableState(status: string) {
   return tableStates[status as keyof typeof tableStates] ?? { label: 'Estado no reconocido', color: 'bg-background text-muted' };

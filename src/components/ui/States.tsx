@@ -7,7 +7,7 @@ export function LoadingState({ children = 'Cargando…' }: { children?: ReactNod
 }
 
 export function ErrorState({ title = 'No pudimos cargar la información', message, onRetry }: { title?: ReactNode; message: ReactNode; onRetry?: () => void }) {
-  return <section role="alert" className={`${cardClass} border-danger/20 p-8`}>
+  return <section role="alert" className={`${cardClass} border-danger p-8`}>
     <h2 className="m-0 mb-3 text-lg">{title}</h2>
     <p className="mb-5 text-sm text-muted">{message}</p>
     {onRetry && <Button variant="primary" onClick={onRetry}>Reintentar</Button>}
@@ -15,7 +15,7 @@ export function ErrorState({ title = 'No pudimos cargar la información', messag
 }
 
 export function EmptyState({ title, description, action }: { title: ReactNode; description?: ReactNode; action?: ReactNode }) {
-  return <section className="rounded-2xl border border-dashed border-border p-10 text-center">
+  return <section className="rounded-2xl border border-dashed border-field bg-surface p-10 text-center">
     <h2 className="text-lg">{title}</h2>
     {description && <p className="text-sm text-muted">{description}</p>}
     {action && <div className="mt-4 flex justify-center">{action}</div>}
