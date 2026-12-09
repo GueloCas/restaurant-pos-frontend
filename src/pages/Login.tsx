@@ -13,7 +13,7 @@ export const Login = () => {
   const [loading, setLoading] = useState(false);
 
   if (sessionLoading) return <main className="grid min-h-svh place-items-center px-6"><p role="status" className="text-muted">Verificando sesión…</p></main>;
-  if (session) return <Navigate to="/dashboard" replace />;
+  if (session) return <Navigate to="/inicio" replace />;
 
   const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();

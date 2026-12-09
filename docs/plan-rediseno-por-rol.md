@@ -3,7 +3,7 @@
 > Documento de contexto compartido. Cada sesión de desarrollo debe leerlo completo antes de empezar
 > y trabajar **solo** en la fase que se le asignó. Si una decisión cambia, se actualiza aquí.
 >
-> Última actualización: 2026-12-08 · Estado: **plan aprobado en estructura, sin desarrollo iniciado**
+> Última actualización: 2026-12-08 · Estado: **fases 0 y 1 hechas** (ver §9, "Estado")
 >
 > **Regla del repo:** no se crean archivos `.md` en la raíz. La documentación va en `docs/` (versionada) y las
 > instrucciones para Claude en `.claude/CLAUDE.md`.
@@ -672,7 +672,7 @@ Las fases 0, 1 y 2 van en serie.
 | Fase | Estado | Rama / PR | Notas |
 |---|---|---|---|
 | 0 · Base técnica | Hecha | PR #1 (fusionado en `main`) | Verificado desde un clon limpio: `npm ci`, lint, tests, build, `db reset` y 15/15 pruebas SQL. Repo público `GueloCas/restaurant-pos-frontend`; el usuario decidió subir el historial con `.env`, que solo tiene la clave publishable. Pendiente para más adelante: CI y proteger `main` (fase 7 si no antes). Rama de integración: `develop` |
-| 1 · Espacios y rutas | Pendiente | | |
+| 1 · Espacios y rutas | Hecha | `feature/rediseno-fase-1-espacios` (PR hacia `develop`) | Lint, 43 tests y build en verde. Probado en local con las tres cuentas en 375 y 1280 px (y la cabecera de Salón en 360 px): accesos, redirecciones, selector, último espacio, cajón y sin scroll horizontal |
 | 2 · Datos para tableros | Pendiente | | |
 | 3 · Salón | Pendiente | | |
 | 4 · Caja | Pendiente | | |
@@ -745,3 +745,29 @@ _(Cada sesión agrega aquí los cambios que afectan a otras fases.)_
   usa `go`). La fila que queda en ámbar hasta abrirse es de las fases 3 y 4.
 - La fase 6 ya no define la dirección visual: le quedan la revisión de estados y contraste, las páginas públicas
   y el modo oscuro opcional.
+
+**Fase 1 (2026-12-08, rama `feature/rediseno-fase-1-espacios`)**
+- Reglas en `src/lib/workspaces.ts` (`navFor`, `resolveHome`, `legacyPath`, `modeLabel`). Layouts y piezas
+  compartidas en `src/workspaces/`; rutas en `src/routes/`. `ProtectedRoute` recibe `workspace` (ya no
+  `permission`) y no muestra "sin acceso": redirige.
+- Rellenos que cada fase reemplaza:
+  - **Fase 3:** `salon/pages/MyTables.tsx` (inicio provisional) y `TablesPage`/`TableDetailPage` en `/salon/mesas`.
+    `TableDetailPage` ahora acepta `tableId` y `back`.
+  - **Fase 4:** `/caja` es `CashierPage` (conserva su `ShiftPanel`); `/caja/turno` es `ShiftPanel`; `/caja/ventas`
+    es `SalesPage` completo, no solo el turno; `/caja/disponibilidad` es la carta. `/caja/cobro/:orderId`
+    (`caja/pages/Checkout.tsx`) busca la mesa del pedido y muestra `TableDetailPage` con su `CheckoutPanel`, así
+    que muestra el pedido **activo de la mesa**: con un enlace viejo puede no ser el de la URL.
+  - **Fase 4:** el pase del turno va en el contenedor `data-slot="shift-pass"` de `CajaLayout`; hoy solo enlaza a
+    `/caja/turno`. La etiqueta "Modo caja" está dentro de ese contenedor desde `md`: hay que conservarla.
+  - **Fase 5:** `admin/pages/Summary.tsx` y `Settings.tsx` son provisionales. En `/admin/salon`, "Ver detalle"
+    lleva a `/salon/mesas/:id`, así que el admin cambia a Salón (y ese queda como último espacio). Si la gestión
+    de mesas debe quedarse en Administración, hace falta una ruta de detalle propia.
+- `MenuPage` (`?tab=opciones`) muestra `ModifiersPage` en `/admin/carta`, `/salon/carta` y
+  `/caja/disponibilidad`. `/catalogo/opciones` lleva al cajero y al mesero a su espacio (no a
+  `/admin/carta`, que no pueden abrir), para que el cajero siga marcando opciones agotadas. **Fases 3 a 5:** al
+  rehacer estas pantallas no perder esa función.
+- En pantallas de menos de 768 px, Caja cambia el menú lateral compacto por una barra inferior de 4 ítems
+  ("Agotados" es `/caja/disponibilidad`).
+- El selector muestra el nombre del espacio, sin color de acento (sigue sin decidirse, ver `docs/DESIGN.md`).
+- `Brand` acepta `compact` (solo el isotipo). Se agregó `lucide-react`.
+- Las páginas montadas como relleno conservan sus encabezados y clases antiguas.

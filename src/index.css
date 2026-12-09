@@ -171,3 +171,9 @@
     }
   }
 }
+
+/* Cajón de navegación (Administración en móvil): entra desde la izquierda. */
+dialog.drawer[open] { animation: drawer-in 180ms ease-out; }
+@keyframes drawer-in { from { transform: translateX(-100%); } }
+/* El fondo no se desplaza mientras el cajón está abierto. */
+body:has(dialog.drawer[open]) { overflow: hidden; }

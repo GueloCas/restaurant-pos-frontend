@@ -128,7 +128,7 @@ Foco visible: contorno de tinta de 3 px (global). Sobre un fondo de tinta, cambi
 | Espacio | Navegación |
 |---|---|
 | Administración | Menú lateral fijo en escritorio; cajón deslizable en móvil |
-| Caja | Menú lateral compacto, con el pase del turno bajo la cabecera |
+| Caja | Menú lateral compacto (barra inferior bajo 768 px), con el pase del turno bajo la cabecera |
 | Salón | Barra inferior de 3 pestañas: Mis mesas, Salón, Carta |
 
 La pestaña o ítem activo se marca con tinta (peso y línea), no con ámbar. No se usa una barra superior de tinta
