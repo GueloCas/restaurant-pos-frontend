@@ -3,7 +3,7 @@
 > Documento de contexto compartido. Cada sesión de desarrollo debe leerlo completo antes de empezar
 > y trabajar **solo** en la fase que se le asignó. Si una decisión cambia, se actualiza aquí.
 >
-> Última actualización: 2026-12-08 · Estado: **fases 0, 1 y 2 hechas** (ver §9, "Estado")
+> Última actualización: 2026-12-09 · Estado: **fases 0 a 3 hechas** (ver §9, "Estado")
 >
 > **Regla del repo:** no se crean archivos `.md` en la raíz. La documentación va en `docs/` (versionada) y las
 > instrucciones para Claude en `.claude/CLAUDE.md`.
@@ -620,7 +620,7 @@ quedan clases de color sueltas fuera de los tokens.
 | # | Decisión | Recomendación |
 |---|---|---|
 | D1 | ¿El cajero tiene acceso al espacio Salón? (hoy tiene `createOrders` y `editOtherOrders`) | **Aprobada (2026-12-08):** sí, con Caja como espacio por defecto; sirve para pedidos en el mesón y para supervisar. |
-| D2 | ¿Librería de gráficos para "ventas por hora"? | Ninguna al principio: barras en SVG o CSS hechas a mano (un solo gráfico). Revisar si se piden más. |
+| D2 | ¿Librería de gráficos para "ventas por hora"? | **Aprobada (2026-12-09):** ninguna; barras en CSS o SVG hechas a mano (un solo gráfico). Revisar si se piden más. |
 | D3 | ¿Librería de iconos? | **Aprobada (2026-12-08):** `lucide-react`, liviana, se importa por icono y tiene buen estilo de línea. |
 | D4 | ¿Pruebas de componentes y end-to-end? | Mantener `node:test` para la lógica pura y agregar Playwright en la fase 7 para 3 flujos. Vitest y Testing Library solo si las pruebas de componentes resultan necesarias. |
 | D5 | ¿Configuración del restaurante (`tenants.settings jsonb`)? | **Aprobada (2026-12-08):** sí, solo con `stale_order_hours` (4 si falta). La base y el tipo se agregaron en la fase 2; la pantalla llega en la fase 5. |
@@ -674,7 +674,7 @@ Las fases 0, 1 y 2 van en serie.
 | 0 · Base técnica | Hecha | PR #1 (fusionado en `main`) | Verificado desde un clon limpio: `npm ci`, lint, tests, build, `db reset` y 15/15 pruebas SQL. Repo público `GueloCas/restaurant-pos-frontend`; el usuario decidió subir el historial con `.env`, que solo tiene la clave publishable. Pendiente para más adelante: CI y proteger `main` (fase 7 si no antes). Rama de integración: `develop` |
 | 1 · Espacios y rutas | Hecha | `feature/rediseno-fase-1-espacios` (PR hacia `develop`) | Lint, 43 tests y build en verde. Probado en local con las tres cuentas en 375 y 1280 px (y la cabecera de Salón en 360 px): accesos, redirecciones, selector, último espacio, cajón y sin scroll horizontal |
 | 2 · Datos para tableros | Hecha y aplicada en producción | `feature/rediseno-fase-2-datos` | Lint, 50 tests, build y 20/20 pruebas SQL en verde. Historial de producción reparado y 5 migraciones aplicadas (2026-12-08). Advisors de seguridad sin avisos nuevos (queda "leaked password protection", anterior). La rama salió de `feature/rediseno-fase-1-espacios` porque `develop` aún no tenía la fase 1 |
-| 3 · Salón | Pendiente | | |
+| 3 · Salón | Hecha | `feature/rediseno-fase-3-salon` | Lint, 59 tests y build en verde; sin cambios en la base. Probado en local en 375 px con mesero (flujo completo y pedido ajeno en consulta, rechazado también por la base) y con admin en modo Salón. Mis mesas también en 1280 px |
 | 4 · Caja | Pendiente | | |
 | 5 · Admin | Pendiente | | |
 | 6 · Diseño visual | Pendiente | | |
@@ -772,6 +772,17 @@ _(Cada sesión agrega aquí los cambios que afectan a otras fases.)_
 - `Brand` acepta `compact` (solo el isotipo). Se agregó `lucide-react`.
 - Las páginas montadas como relleno conservan sus encabezados y clases antiguas.
 
+**Decisiones antes de las fases 3 a 5 (2026-12-09)**
+- **Orden:** una fase a la vez: 3 → 4 → 5. Cada una parte de `develop` con la anterior ya fusionada. Esto
+  reemplaza el "paralelismo posible" de §9.
+- **Fase 4:** se agrega la hora real en que se pidió la cuenta (`orders.bill_requested_at`, la fija
+  `request_order_bill`, y `open_orders_board` la devuelve). La Cola de cobros ordena y muestra la espera desde
+  esa hora. Migración nueva con su prueba y reversión.
+- **Fase 4:** el cobro (`/caja/cobro/:orderId`) se arma con piezas propias y deja de usar `TableDetailPage`.
+- **Fase 5:** en `/admin/salon`, ver un pedido lleva a Salón (la operación vive ahí; Administración solo
+  configura mesas). "Última actividad" en Equipo queda fuera por ahora.
+- **Diseño:** el selector de espacio muestra solo el nombre, sin color de acento por espacio.
+
 **Fase 2 (2026-12-08, rama `feature/rediseno-fase-2-datos`)**
 - Migraciones `20261208030000` a `20261208030400`, cada una con prueba y reversión, **aplicadas en producción**
   el 2026-12-08. Las reversiones van en orden inverso.
@@ -803,6 +814,45 @@ _(Cada sesión agrega aquí los cambios que afectan a otras fases.)_
 **Para la fase 4**
 - `recent_activity` también lo puede usar el cajero. La barra de turno sigue con `cash_shift_state()`;
   `admin_day_summary` es solo del admin.
+
+**Fase 3 (2026-12-09, rama `feature/rediseno-fase-3-salon`)**
+- Pantallas en `src/workspaces/salon/pages/`: `MyTables`, `Floor`, `OrderScreen` y `Menu`. La bandeja de
+  pendientes se dibuja sobre la barra inferior con `SalonDockContext` (`salon/dock.ts`).
+- Componentes en `features/orders/components/`: `MenuPicker`, `ModifierSheet`, `PendingTray`, `SentItemsList`,
+  más `AddProducts`, `LineDetails`, `QuantityStepper` y el hook `useOrderActions`. La lógica pura está en
+  `features/orders/model.ts`.
+- Cambios aditivos en lo compartido: primitiva `Chips`, `Modal sheet` (hoja inferior) y `OrderPrint` acepta
+  `className`. `CancelOrder` usa ahora `Button`.
+- La marca ámbar "Nuevo" (cambió y nadie lo abrió) está en `features/orders/seen.ts`; se guarda por usuario en
+  `localStorage` de cada equipo, no en la base.
+- "N por enviar" cuenta líneas, igual que `open_orders_board`.
+- Salón es una cuadrícula por zona en orden fijo de mesa (así lo pide la fase), no un tablero por urgencia; la
+  urgencia se ve en el color de cada mesa y en Mis mesas.
+- Se puede agregar productos después de pedir la cuenta (la base lo permite, como antes): la mesa sigue en
+  "Cuenta solicitada".
+
+**Para la fase 4 (desde la fase 3)**
+- `TableDetailPage`, `OrderEditor` y `CheckoutPanel` solo los usa `/caja/cobro/:orderId`. Al armar el cobro
+  propio se pueden borrar `TableDetailPage` y `OrderEditor`; `DispatchHistory`, `CancelOrder` y
+  `ReconcileTable` los sigue usando Salón.
+- Salón también usa `requestBill`, `paymentError` y `OrderPrint`: no cambiar sus firmas sin revisar
+  `OrderScreen`.
+- "Ir a cobrar" aparece para admin y cajero en todo pedido abierto, aunque esté vacío, tenga pendientes o no
+  haya turno: el cobro debe explicar esos casos.
+- Para el detalle de solo lectura sirven `lineViews` y `SentItemsList` (`includePending`, sin `onServe`). Para la
+  Cola de cobros: `lineCount`, `useChangedOrders` y el patrón de filas de `MyTables`.
+- Si `open_orders_board` cambia su orden por `bill_requested_at`, Mis mesas lo hereda (conserva el orden de la
+  base). Los campos nuevos de `BoardOrder` deben ser aditivos.
+- `/caja/disponibilidad` sigue siendo `MenuPage`.
+
+**Para la fase 5 (desde la fase 3)**
+- Salón ya no usa `TablesPage` ni `MenuPage`: `TablesPage` queda solo en `/admin/salon` (su "Ver detalle" abre el
+  pedido en Salón) y `MenuPage` en `/admin/carta` y `/caja/disponibilidad`.
+- `/salon/carta?tab=opciones` muestra `ModifiersPage` (es donde admin y cajero marcan opciones agotadas desde
+  Salón). Si se integra en la carta de Administración, mantener ese componente utilizable desde Salón.
+- `/salon/carta` es de consulta y usa `fetchCatalog` y `MenuPicker`; la disponibilidad de productos ya no se
+  cambia desde Salón.
+- `ReconcileTable` se usa en `OrderScreen` y conserva sus clases antiguas.
 
 **Para la fase 5**
 - `admin_day_summary(p_day)`: `p_day` acota `sales`, `by_hour` y `top_products`. `floor`, `shift` y `alerts`

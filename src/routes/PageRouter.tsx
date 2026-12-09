@@ -9,16 +9,18 @@ import { SalonLayout } from '../workspaces/salon/SalonLayout';
 import { CajaLayout } from '../workspaces/caja/CajaLayout';
 import { Summary } from '../workspaces/admin/pages/Summary';
 import { Settings } from '../workspaces/admin/pages/Settings';
-import { MyTables } from '../workspaces/salon/pages/MyTables';
 import { HomeRedirect, LegacyRedirect } from './redirects';
 const StaffPage = lazy(() => import('../features/staff/StaffPage').then(module => ({ default: module.StaffPage })));
 const SalesPage = lazy(() => import('../features/sales/SalesPage').then(module => ({ default: module.SalesPage })));
 const MenuPage = lazy(() => import('../workspaces/MenuPage').then(module => ({ default: module.MenuPage })));
 const TablesPage = lazy(() => import('../features/tables/TablesPage').then(module => ({ default: module.TablesPage })));
-const TableDetailPage = lazy(() => import('../features/tables/TableDetailPage').then(module => ({ default: module.TableDetailPage })));
 const CashierPage = lazy(() => import('../features/payments/CashierPage').then(module => ({ default: module.CashierPage })));
 const Checkout = lazy(() => import('../workspaces/caja/pages/Checkout').then(module => ({ default: module.Checkout })));
 const Shift = lazy(() => import('../workspaces/caja/pages/Shift').then(module => ({ default: module.Shift })));
+const MyTables = lazy(() => import('../workspaces/salon/pages/MyTables').then(module => ({ default: module.MyTables })));
+const Floor = lazy(() => import('../workspaces/salon/pages/Floor').then(module => ({ default: module.Floor })));
+const OrderScreen = lazy(() => import('../workspaces/salon/pages/OrderScreen').then(module => ({ default: module.OrderScreen })));
+const SalonMenu = lazy(() => import('../workspaces/salon/pages/Menu').then(module => ({ default: module.Menu })));
 
 const legacyRoutes = ['/dashboard', '/mesas', '/mesas/:tableId', '/ventas', '/catalogo', '/catalogo/opciones', '/empleados'];
 
@@ -41,9 +43,9 @@ export const PageRouter = () => (
 
     <Route path="/salon" element={<ProtectedRoute workspace="salon"><SalonLayout /></ProtectedRoute>}>
       <Route index element={<MyTables />} />
-      <Route path="mesas" element={<TablesPage />} />
-      <Route path="mesas/:tableId" element={<TableDetailPage />} />
-      <Route path="carta" element={<MenuPage />} />
+      <Route path="mesas" element={<Floor />} />
+      <Route path="mesas/:tableId" element={<OrderScreen />} />
+      <Route path="carta" element={<SalonMenu />} />
       <Route path="*" element={<Navigate to="/salon" replace />} />
     </Route>
 

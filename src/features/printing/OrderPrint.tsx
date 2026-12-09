@@ -47,7 +47,8 @@ function Preview({ orderId, onClose }: { orderId: string; onClose: () => void })
     </>}
   </Modal>;
 }
-export function OrderPrint({ orderId }: { orderId: string }) {
+const triggerClass = 'mt-5 min-h-11 rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium text-primary hover:bg-primary-soft';
+export function OrderPrint({ orderId, className = triggerClass }: { orderId: string; className?: string }) {
   const [open, setOpen] = useState(false);
-  return <><button type="button" onClick={() => setOpen(true)} className="mt-5 min-h-11 rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium text-primary hover:bg-primary-soft">Imprimir pedido</button>{open && <Preview orderId={orderId} onClose={() => setOpen(false)} />}</>;
+  return <><button type="button" onClick={() => setOpen(true)} className={className}>Imprimir pedido</button>{open && <Preview orderId={orderId} onClose={() => setOpen(false)} />}</>;
 }
