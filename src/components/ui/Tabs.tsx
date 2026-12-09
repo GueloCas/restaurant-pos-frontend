@@ -20,7 +20,7 @@ export function Tabs<T extends string>({ id, label, items, value, onChange }: { 
     {items.map((item, index) => {
       const selected = item.value === value;
       return <button key={item.value} ref={element => { refs.current[index] = element; }} type="button" role="tab" id={`${id}-tab-${item.value}`} aria-selected={selected} aria-controls={`${id}-panel-${item.value}`} tabIndex={selected ? 0 : -1} onKeyDown={event => move(event, index)} onClick={() => onChange(item.value)}
-        className={`-mb-px min-h-11 cursor-pointer border-b-2 px-4 py-2 text-sm font-medium transition ${selected ? 'border-primary text-primary' : 'border-transparent text-muted hover:text-foreground'}`}>{item.label}</button>;
+        className={`-mb-px min-h-control cursor-pointer border-b-[3px] px-4 py-2 text-[0.9375rem] font-semibold transition-colors ${selected ? 'border-foreground text-foreground' : 'border-transparent text-muted hover:text-foreground'}`}>{item.label}</button>;
     })}
   </div>;
 }

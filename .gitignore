@@ -34,3 +34,6 @@ dist-ssr
 # Supabase CLI
 supabase/.temp/
 supabase/.branches/
+
+# Archivos de trabajo locales de la herramienta de diseño (impeccable)
+.impeccable/

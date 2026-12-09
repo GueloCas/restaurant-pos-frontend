@@ -619,9 +619,9 @@ quedan clases de color sueltas fuera de los tokens.
 
 | # | Decisión | Recomendación |
 |---|---|---|
-| D1 | ¿El cajero tiene acceso al espacio Salón? (hoy tiene `createOrders` y `editOtherOrders`) | **Sí**, con Caja como espacio por defecto; sirve para pedidos en el mesón y para supervisar. |
+| D1 | ¿El cajero tiene acceso al espacio Salón? (hoy tiene `createOrders` y `editOtherOrders`) | **Aprobada (2026-12-08):** sí, con Caja como espacio por defecto; sirve para pedidos en el mesón y para supervisar. |
 | D2 | ¿Librería de gráficos para "ventas por hora"? | Ninguna al principio: barras en SVG o CSS hechas a mano (un solo gráfico). Revisar si se piden más. |
-| D3 | ¿Librería de iconos? | `lucide-react`: liviana, se importa por icono y tiene buen estilo de línea. |
+| D3 | ¿Librería de iconos? | **Aprobada (2026-12-08):** `lucide-react`, liviana, se importa por icono y tiene buen estilo de línea. |
 | D4 | ¿Pruebas de componentes y end-to-end? | Mantener `node:test` para la lógica pura y agregar Playwright en la fase 7 para 3 flujos. Vitest y Testing Library solo si las pruebas de componentes resultan necesarias. |
 | D5 | ¿Configuración del restaurante (`tenants.settings jsonb`)? | Sí, solo con `stale_order_hours`. Se agrega en la fase 2 si se aprueba. |
 | D6 | ¿Librería de datos (TanStack Query) en vez de `useResource`? | No por ahora; `useResource` basta. Reevaluar en la fase 7 si Realtime complica el caché. |
@@ -671,7 +671,7 @@ Las fases 0, 1 y 2 van en serie.
 
 | Fase | Estado | Rama / PR | Notas |
 |---|---|---|---|
-| 0 · Base técnica | En curso | `feature/rediseno-fase-0-base` (local) | Hecho: pasos 1 y 3–9 y 11. Falta: esquema base anterior a las migraciones (ver notas) y el paso 10 (repo nuevo, CI e historial de `.env`) |
+| 0 · Base técnica | Hecha | PR #1 (fusionado en `main`) | Verificado desde un clon limpio: `npm ci`, lint, tests, build, `db reset` y 15/15 pruebas SQL. Repo público `GueloCas/restaurant-pos-frontend`; el usuario decidió subir el historial con `.env`, que solo tiene la clave publishable. Pendiente para más adelante: CI y proteger `main` (fase 7 si no antes). Rama de integración: `develop` |
 | 1 · Espacios y rutas | Pendiente | | |
 | 2 · Datos para tableros | Pendiente | | |
 | 3 · Salón | Pendiente | | |
@@ -710,3 +710,38 @@ _(Cada sesión agrega aquí los cambios que afectan a otras fases.)_
 - `.env` salió del índice (sigue en el historial desde `94b97a0`) y hay `.env.example`.
 - La Edge Function `invite-employee` publicada (v3) ya tiene el chequeo de `is_active`; no hubo que desplegar.
 - Instrucciones para sesiones en `.claude/CLAUDE.md`.
+
+**Dirección visual (2026-12-08, antes de la fase 1)**
+- El sistema de diseño se define **antes** de las fases 1 a 5, no en la fase 6. El resultado quedará en
+  `docs/DESIGN.md`.
+- Dirección elegida: **"Tablero de salidas"**.
+  - Las listas de trabajo (Cola de cobros, Mis mesas, Salón) son tableros ordenados por urgencia, con columnas
+    fijas y cifras tabulares.
+  - La barra de turno es un "pase": etiquetas pequeñas sobre valores grandes.
+  - Colores: tinta casi negra cálida, fondo gris neutro y superficies blancas. Ámbar solo para "pide atención o
+    cambió" (lo que cambia queda en ámbar hasta que se abre), verde para "Cobrar" y rojo para "no se puede cobrar".
+  - En el celular, las filas pasan a tarjetas apiladas sin perder el orden.
+- Estilo neutro: la app sirve para cualquier restaurante, sin motivos de un tipo de cocina.
+- **Orden acordado:** primero se aplican los tokens en `src/index.css`, se ajustan las primitivas de
+  `components/ui` y se escribe `docs/DESIGN.md`; después empieza la fase 1, que arma los layouts con ese estilo.
+- **Navegación (decisión del usuario):** se mantiene la del plan: menú lateral fijo en Admin (cajón en móvil),
+  menú lateral compacto en Caja y barra inferior de 3 pestañas en Salón. La barra superior de tinta del mock
+  no se usa como navegación; del mock se toman tamaños, colores, tipografía y el pase del turno (bajo la
+  cabecera de Caja, fase 4).
+- Hoy **ninguna pantalla usa las primitivas de `components/ui`**. Las fases 3 a 5 deben construir sobre ellas
+  para que los cambios de tokens se propaguen.
+
+**Sistema de diseño aplicado (2026-12-08, rama `feature/diseno-tokens`)**
+- Reglas completas en `docs/DESIGN.md`. Tokens en `src/index.css`; fuentes Barlow y Barlow Semi Condensed.
+- **Fase 1:** cada layout pone `data-space="salon" | "caja" | "admin"` en su contenedor raíz; con eso cambian
+  `min-h-control`, `h-row`, `p-pad` y `gap-stack`. Sin el atributo rige la densidad de Caja. Un `Modal` fuera
+  del contenedor no la hereda.
+- **Fase 1:** `primary` ahora es tinta, no verde. La navegación activa se marca en tinta; el ámbar es solo "pide
+  atención o cambió" y el relleno verde solo "Cobrar" (`Button variant="go"`).
+- Cambios aditivos en `components/ui`: variante `go`, tono `attention`, `labelClass` y `figureClass`.
+  `PageHeader` muestra `eyebrow` bajo el título; en pantallas nuevas conviene no usarlo.
+- Colores de estado de mesa actualizados en `features/tables/model.ts` y `CashierPage` (solo clases).
+- Las pantallas actuales siguen con sus clases: `CheckoutPanel` aún confirma el pago con botón de tinta (la fase 4
+  usa `go`). La fila que queda en ámbar hasta abrirse es de las fases 3 y 4.
+- La fase 6 ya no define la dirección visual: le quedan la revisión de estados y contraste, las páginas públicas
+  y el modo oscuro opcional.
