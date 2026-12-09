@@ -671,7 +671,7 @@ Las fases 0, 1 y 2 van en serie.
 
 | Fase | Estado | Rama / PR | Notas |
 |---|---|---|---|
-| 0 · Base técnica | En curso | `feature/rediseno-fase-0-base` (local) | Hecho: pasos 1 y 3–9 y 11. Falta: esquema base anterior a las migraciones (ver notas) y el paso 10 (repo nuevo, CI e historial de `.env`) |
+| 0 · Base técnica | En revisión | `feature/rediseno-fase-0-base` (en GitHub) | Hecho: pasos 1–10 y 12; repo público `GueloCas/restaurant-pos-frontend` (el usuario decidió subir el historial con `.env`, que solo tiene la clave publishable). Verificado desde un clon limpio: `npm ci`, lint, tests, build, `db reset` y 15/15 pruebas SQL. Falta: PR a `main`, CI y proteger `main` (requiere `gh auth login` del usuario) |
 | 1 · Espacios y rutas | Pendiente | | |
 | 2 · Datos para tableros | Pendiente | | |
 | 3 · Salón | Pendiente | | |
@@ -710,3 +710,17 @@ _(Cada sesión agrega aquí los cambios que afectan a otras fases.)_
 - `.env` salió del índice (sigue en el historial desde `94b97a0`) y hay `.env.example`.
 - La Edge Function `invite-employee` publicada (v3) ya tiene el chequeo de `is_active`; no hubo que desplegar.
 - Instrucciones para sesiones en `.claude/CLAUDE.md`.
+
+**Dirección visual (2026-12-08, antes de la fase 1)**
+- El sistema de diseño se define **antes** de las fases 1 a 5, no en la fase 6. El resultado quedará en
+  `docs/DESIGN.md`.
+- Dirección elegida: **"Tablero de salidas"**.
+  - Las listas de trabajo (Cola de cobros, Mis mesas, Salón) son tableros ordenados por urgencia, con columnas
+    fijas y cifras tabulares.
+  - La barra de turno es un "pase": etiquetas pequeñas sobre valores grandes.
+  - Colores: tinta casi negra cálida, fondo gris neutro y superficies blancas. Ámbar solo para "pide atención o
+    cambió" (lo que cambia queda en ámbar hasta que se abre), verde para "Cobrar" y rojo para "no se puede cobrar".
+  - En el celular, las filas pasan a tarjetas apiladas sin perder el orden.
+- Estilo neutro: la app sirve para cualquier restaurante, sin motivos de un tipo de cocina.
+- Hoy **ninguna pantalla usa las primitivas de `components/ui`**. Las fases 3 a 5 deben construir sobre ellas
+  para que los cambios de tokens se propaguen.
