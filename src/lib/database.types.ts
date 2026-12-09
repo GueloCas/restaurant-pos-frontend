@@ -9,11 +9,6 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.17"
-  }
   public: {
     Tables: {
       cash_movements: {
@@ -72,7 +67,7 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "tenants"
             referencedColumns: ["id"]
-          },
+          }
         ]
       }
       cash_shifts: {
@@ -149,7 +144,7 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "tenants"
             referencedColumns: ["id"]
-          },
+          }
         ]
       }
       categories: {
@@ -182,7 +177,7 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "tenants"
             referencedColumns: ["id"]
-          },
+          }
         ]
       }
       dining_tables: {
@@ -218,7 +213,7 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "tenants"
             referencedColumns: ["id"]
-          },
+          }
         ]
       }
       modifier_groups: {
@@ -251,7 +246,7 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "tenants"
             referencedColumns: ["id"]
-          },
+          }
         ]
       }
       modifiers: {
@@ -301,7 +296,7 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "tenants"
             referencedColumns: ["id"]
-          },
+          }
         ]
       }
       operation_events: {
@@ -349,7 +344,7 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "tenants"
             referencedColumns: ["id"]
-          },
+          }
         ]
       }
       order_item_modifiers: {
@@ -413,7 +408,7 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "tenants"
             referencedColumns: ["id"]
-          },
+          }
         ]
       }
       order_items: {
@@ -495,7 +490,7 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "tenants"
             referencedColumns: ["id"]
-          },
+          }
         ]
       }
       orders: {
@@ -577,7 +572,7 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["tenant_id", "id"]
-          },
+          }
         ]
       }
       payment_refunds: {
@@ -640,7 +635,7 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "cash_shifts"
             referencedColumns: ["tenant_id", "id"]
-          },
+          }
         ]
       }
       payments: {
@@ -715,7 +710,7 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "tenants"
             referencedColumns: ["id"]
-          },
+          }
         ]
       }
       print_jobs: {
@@ -764,7 +759,7 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "tenants"
             referencedColumns: ["id"]
-          },
+          }
         ]
       }
       product_modifier_groups: {
@@ -825,7 +820,7 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "tenants"
             referencedColumns: ["id"]
-          },
+          }
         ]
       }
       products: {
@@ -878,7 +873,7 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "tenants"
             referencedColumns: ["id"]
-          },
+          }
         ]
       }
       profiles: {
@@ -914,7 +909,7 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "tenants"
             referencedColumns: ["id"]
-          },
+          }
         ]
       }
       tenants: {
@@ -922,6 +917,7 @@ export type Database = {
           created_at: string | null
           id: string
           name: string
+          settings: NonNullable<Json>
           slug: string
         }
         ComputedFields: never
@@ -929,15 +925,18 @@ export type Database = {
           created_at?: string | null
           id?: string
           name: string
+          settings?: NonNullable<Json>
           slug: string
         }
         Update: {
           created_at?: string | null
           id?: string
           name?: string
+          settings?: NonNullable<Json>
           slug?: string
         }
-        Relationships: []
+        Relationships: [
+        ]
       }
     }
     Views: {
@@ -947,7 +946,7 @@ export type Database = {
       add_order_item: {
         Args: {
           p_item_id: string
-          p_modifier_ids: string[]
+          p_modifier_ids: (string)[]
           p_notes: string
           p_order_id: string
           p_product_id: string
@@ -955,7 +954,16 @@ export type Database = {
         }
         Returns: string
       }
-      cash_shift_state: { Args: Record<PropertyKey, never>; Returns: Json }
+      admin_day_summary: {
+        Args: {
+          p_day?: string
+        }
+        Returns: Json
+      }
+      cash_shift_state: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       close_cash_shift: {
         Args: {
           p_counted: number
@@ -965,14 +973,70 @@ export type Database = {
         }
         Returns: string
       }
-      get_auth_tenant_id: { Args: Record<PropertyKey, never>; Returns: string }
-      open_cash_shift: {
-        Args: { p_cash: number; p_id: string }
+      get_auth_tenant_id: {
+        Args: Record<PropertyKey, never>
         Returns: string
       }
-      open_table_order: { Args: { p_table_id: string }; Returns: string }
-      order_print_data: { Args: { p_order_id: string }; Returns: Json }
-      reconcile_dining_table: { Args: { p_table_id: string }; Returns: string }
+      open_cash_shift: {
+        Args: {
+          p_cash: number
+          p_id: string
+        }
+        Returns: string
+      }
+      open_orders_board: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          bill_requested: boolean
+          created_at: string
+          items_pending: number
+          items_sent: number
+          items_served: number
+          oldest_pending_at: string
+          order_id: string
+          subtotal: number
+          table_id: string
+          table_number: string
+          table_status: string
+          total_amount: number
+          waiter_id: string
+          waiter_name: string
+          zone: string
+        }[]
+      }
+      open_table_order: {
+        Args: {
+          p_table_id: string
+        }
+        Returns: string
+      }
+      order_print_data: {
+        Args: {
+          p_order_id: string
+        }
+        Returns: Json
+      }
+      recent_activity: {
+        Args: {
+          p_limit?: number
+        }
+        Returns: {
+          actor_id: string
+          actor_name: string
+          created_at: string
+          entity: string
+          entity_id: string
+          id: string
+          operation: string
+          summary: Json
+        }[]
+      }
+      reconcile_dining_table: {
+        Args: {
+          p_table_id: string
+        }
+        Returns: string
+      }
       record_cash_movement: {
         Args: {
           p_amount: number
@@ -985,13 +1049,30 @@ export type Database = {
         Returns: string
       }
       refund_payment: {
-        Args: { p_payment_id: string; p_reason: string }
+        Args: {
+          p_payment_id: string
+          p_reason: string
+        }
         Returns: string
       }
-      request_order_bill: { Args: { p_order_id: string }; Returns: string }
-      sale_order_detail: { Args: { p_order_id: string }; Returns: Json }
+      request_order_bill: {
+        Args: {
+          p_order_id: string
+        }
+        Returns: string
+      }
+      sale_order_detail: {
+        Args: {
+          p_order_id: string
+        }
+        Returns: Json
+      }
       sales_history: {
-        Args: { p_from: string; p_page?: number; p_to: string }
+        Args: {
+          p_from: string
+          p_page?: number
+          p_to: string
+        }
         Returns: Json
       }
       save_dining_table: {
@@ -1005,19 +1086,26 @@ export type Database = {
         Returns: string
       }
       send_order_items: {
-        Args: { p_item_ids: string[]; p_order_id: string; p_request_id: string }
+        Args: {
+          p_item_ids: (string)[]
+          p_order_id: string
+          p_request_id: string
+        }
         Returns: Json
       }
       set_product_modifier_groups: {
         Args: {
-          p_expected_group_ids: string[]
-          p_group_ids: string[]
+          p_expected_group_ids: (string)[]
+          p_group_ids: (string)[]
           p_product_id: string
         }
         Returns: string
       }
       set_staff_active: {
-        Args: { p_active: boolean; p_id: string }
+        Args: {
+          p_active: boolean
+          p_id: string
+        }
         Returns: undefined
       }
       settle_order: {
@@ -1031,6 +1119,15 @@ export type Database = {
           p_tip: number
         }
         Returns: Json
+      }
+      staff_directory: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          full_name: string
+          id: string
+          is_active: boolean
+          role: string
+        }[]
       }
       update_staff_profile: {
         Args: {
@@ -1051,126 +1148,57 @@ export type Database = {
     }
   }
 }
-
-type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
-
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
 type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
-
-export type Tables<
-  DefaultSchemaTableNameOrOptions extends
-    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
-    | { schema: keyof DatabaseWithoutInternals },
-  TableName extends (DefaultSchemaTableNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals
-  }
-    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
-        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never) = never,
-> = DefaultSchemaTableNameOrOptions extends {
+export type Tables<DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"]) | {
   schema: keyof DatabaseWithoutInternals
-}
-  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
-      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
-      Row: infer R
-    }
-    ? R
-    : never
-  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
-        DefaultSchema["Views"])
-    ? (DefaultSchema["Tables"] &
-        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
-        Row: infer R
-      }
-      ? R
-      : never
-    : never
-
-export type TablesInsert<
-  DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
-  TableName extends (DefaultSchemaTableNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals
-  }
-    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never) = never,
-> = DefaultSchemaTableNameOrOptions extends {
+}, TableName extends DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
-}
-  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
-      Insert: infer I
-    }
-    ? I
-    : never
-  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
-    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
-        Insert: infer I
-      }
-      ? I
-      : never
-    : never
-
-export type TablesUpdate<
-  DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
-  TableName extends (DefaultSchemaTableNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals
-  }
-    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never) = never,
-> = DefaultSchemaTableNameOrOptions extends {
+} ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] & DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"]) : never = never> = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
-}
-  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
-      Update: infer U
-    }
-    ? U
-    : never
-  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
-    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
-        Update: infer U
-      }
-      ? U
-      : never
-    : never
-
-export type Enums<
-  DefaultSchemaEnumNameOrOptions extends
-    | keyof DefaultSchema["Enums"]
-    | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals
-  }
-    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never) = never,
-> = DefaultSchemaEnumNameOrOptions extends {
+} ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] & DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+  Row: infer R
+} ? R : never : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"]) ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+  Row: infer R
+} ? R : never : never
+export type TablesInsert<DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"] | {
   schema: keyof DatabaseWithoutInternals
-}
-  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
-  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
-    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
-    : never
-
-export type CompositeTypes<
-  PublicCompositeTypeNameOrOptions extends
-    | keyof DefaultSchema["CompositeTypes"]
-    | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals
-  }
-    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never) = never,
-> = PublicCompositeTypeNameOrOptions extends {
+}, TableName extends DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
-}
-  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
-  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
-    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
-    : never
-
+} ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] : never = never> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+} ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+  Insert: infer I
+} ? I : never : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"] ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+  Insert: infer I
+} ? I : never : never
+export type TablesUpdate<DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"] | {
+  schema: keyof DatabaseWithoutInternals
+}, TableName extends DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+} ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] : never = never> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+} ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+  Update: infer U
+} ? U : never : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"] ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+  Update: infer U
+} ? U : never : never
+export type Enums<DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"] | {
+  schema: keyof DatabaseWithoutInternals
+}, EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+} ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"] : never = never> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+} ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName] : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"] ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions] : never
+export type CompositeTypes<PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"] | {
+  schema: keyof DatabaseWithoutInternals
+}, CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+} ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"] : never = never> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+} ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName] : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"] ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions] : never
 export const Constants = {
   public: {
-    Enums: {},
-  },
+    Enums: {}
+  }
 } as const

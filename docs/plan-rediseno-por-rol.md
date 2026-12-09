@@ -3,7 +3,7 @@
 > Documento de contexto compartido. Cada sesión de desarrollo debe leerlo completo antes de empezar
 > y trabajar **solo** en la fase que se le asignó. Si una decisión cambia, se actualiza aquí.
 >
-> Última actualización: 2026-12-08 · Estado: **fases 0 y 1 hechas** (ver §9, "Estado")
+> Última actualización: 2026-12-08 · Estado: **fases 0, 1 y 2 hechas**; la 2 falta aplicarla en producción (ver §9, "Estado")
 >
 > **Regla del repo:** no se crean archivos `.md` en la raíz. La documentación va en `docs/` (versionada) y las
 > instrucciones para Claude en `.claude/CLAUDE.md`.
@@ -623,7 +623,7 @@ quedan clases de color sueltas fuera de los tokens.
 | D2 | ¿Librería de gráficos para "ventas por hora"? | Ninguna al principio: barras en SVG o CSS hechas a mano (un solo gráfico). Revisar si se piden más. |
 | D3 | ¿Librería de iconos? | **Aprobada (2026-12-08):** `lucide-react`, liviana, se importa por icono y tiene buen estilo de línea. |
 | D4 | ¿Pruebas de componentes y end-to-end? | Mantener `node:test` para la lógica pura y agregar Playwright en la fase 7 para 3 flujos. Vitest y Testing Library solo si las pruebas de componentes resultan necesarias. |
-| D5 | ¿Configuración del restaurante (`tenants.settings jsonb`)? | Sí, solo con `stale_order_hours`. Se agrega en la fase 2 si se aprueba. |
+| D5 | ¿Configuración del restaurante (`tenants.settings jsonb`)? | **Aprobada (2026-12-08):** sí, solo con `stale_order_hours` (4 si falta). La base y el tipo se agregaron en la fase 2; la pantalla llega en la fase 5. |
 | D6 | ¿Librería de datos (TanStack Query) en vez de `useResource`? | No por ahora; `useResource` basta. Reevaluar en la fase 7 si Realtime complica el caché. |
 | D7 | ¿Dónde viven las cuentas de prueba? | Ver §8. |
 
@@ -673,7 +673,7 @@ Las fases 0, 1 y 2 van en serie.
 |---|---|---|---|
 | 0 · Base técnica | Hecha | PR #1 (fusionado en `main`) | Verificado desde un clon limpio: `npm ci`, lint, tests, build, `db reset` y 15/15 pruebas SQL. Repo público `GueloCas/restaurant-pos-frontend`; el usuario decidió subir el historial con `.env`, que solo tiene la clave publishable. Pendiente para más adelante: CI y proteger `main` (fase 7 si no antes). Rama de integración: `develop` |
 | 1 · Espacios y rutas | Hecha | `feature/rediseno-fase-1-espacios` (PR hacia `develop`) | Lint, 43 tests y build en verde. Probado en local con las tres cuentas en 375 y 1280 px (y la cabecera de Salón en 360 px): accesos, redirecciones, selector, último espacio, cajón y sin scroll horizontal |
-| 2 · Datos para tableros | Pendiente | | |
+| 2 · Datos para tableros | Hecha en local; **pendiente en producción** | `feature/rediseno-fase-2-datos` (sin commit) | Lint, 50 tests, build, `db reset` y 20/20 pruebas SQL en verde. Falta reparar el historial de producción, `db push`, advisors y regenerar tipos. La rama salió de `feature/rediseno-fase-1-espacios` porque `develop` aún no tenía la fase 1 |
 | 3 · Salón | Pendiente | | |
 | 4 · Caja | Pendiente | | |
 | 5 · Admin | Pendiente | | |
@@ -771,3 +771,53 @@ _(Cada sesión agrega aquí los cambios que afectan a otras fases.)_
 - El selector muestra el nombre del espacio, sin color de acento (sigue sin decidirse, ver `docs/DESIGN.md`).
 - `Brand` acepta `compact` (solo el isotipo). Se agregó `lucide-react`.
 - Las páginas montadas como relleno conservan sus encabezados y clases antiguas.
+
+**Fase 2 (2026-12-08, rama `feature/rediseno-fase-2-datos`)**
+- Migraciones `20261208030000` a `20261208030400`, cada una con prueba y reversión. **No están en producción:** el
+  frontend que llame estas RPC fallará allí hasta que se apliquen. Las reversiones van en orden inverso.
+- Tipos de dominio en `src/features/dashboard/model.ts` (`BoardOrder`, `StaffMember`, `DaySummary`,
+  `DashboardAlert`, `ActivityEvent`, `TenantSettings`); las fases 3 y 4 los importan desde ahí aunque la carpeta
+  sea de la fase 5. Cambios solo aditivos sin coordinar.
+- Servicios: `fetchOpenOrdersBoard(signal)` (`features/orders/service.ts`), `fetchStaffDirectory(signal)`
+  (`features/staff/service.ts`), `fetchDaySummary(day, signal)` y `fetchRecentActivity(limit, signal)`
+  (`features/dashboard/service.ts`). Modelo: `alertText`, `activityText`, `dashboardError`, `staleOrderHours`,
+  `validStaleOrderHours`. Todavía no hay pantallas que los usen.
+- `src/lib/database.types.ts` se regeneró desde la base local. El generador local no incluye
+  `__InternalSupabase` y entrega todo en pocas líneas; se reformateó sin cambiar contenido.
+- Desviación: `staff_directory` sigue el patrón del repo (función definer en `private` y envoltorio invoker en
+  `public`), en vez de ser definer en `public`. Las demás RPC nuevas son invoker.
+
+**Para las fases 3 y 4 (`open_orders_board`)**
+- Todos los roles ven todos los pedidos abiertos; vienen ordenados (cuenta solicitada primero, luego antigüedad).
+  Un usuario inactivo recibe una lista vacía, no un error. "Mis mesas" filtra por `waiter_id` en el frontend.
+- `items_pending`, `items_sent` e `items_served` cuentan **líneas** no anuladas, no unidades. "Sin productos" es
+  la suma de los tres en 0; "Pendientes sin enviar" es `items_pending > 0`.
+- Columna agregada al plan: `oldest_pending_at`, para el aviso "sin enviar hace más de 5 minutos" (fase 3).
+- `waiter_id` y `waiter_name` pueden ser `null` (los tipos generados no lo dicen; `BoardOrder` sí).
+- **No existe la hora en que se pidió la cuenta.** "Tiempo de espera" (fase 4) es desde `created_at`, que es la
+  apertura del pedido. Si se quiere la hora real, hace falta una migración nueva.
+- El tablero no trae pagos parciales: el saldo se sigue calculando en el cobro.
+
+**Para la fase 4**
+- `recent_activity` también lo puede usar el cajero. La barra de turno sigue con `cash_shift_state()`;
+  `admin_day_summary` es solo del admin.
+
+**Para la fase 5**
+- `admin_day_summary(p_day)`: `p_day` acota `sales`, `by_hour` y `top_products`. `floor`, `shift` y `alerts`
+  son **del momento actual** aunque se elija otra fecha, y `CANCELLATIONS_TODAY` siempre es de hoy.
+- `sales.collected`, `tips`, `refunded` y `count` salen de `sales_history`. `count` incluye los cobros devueltos
+  (igual que "N pagos" en Ventas); para "número de cobros" vigentes está `completed_count`, y `average_ticket` es
+  `null` sin cobros.
+- `by_hour` trae solo las horas con cobros: el gráfico debe rellenar las demás. `top_products` ordena por
+  cantidad, usa el nombre actual del producto y cuenta pedidos cerrados según el día de su último cobro.
+- Alertas: `entity_id` es el pedido (`STALE_ORDER`, `EMPTY_ORDER`), la mesa (`TABLE_MISMATCH`) o el turno
+  (`SHIFT_DIFFERENCE`). Para "Ver pedido" o "Revisar mesa" usa `params.table_id`. Un pedido vacío y antiguo genera
+  `EMPTY_ORDER` y `STALE_ORDER`.
+- `recent_activity(p_limit)` (1 a 100) omite totales y propina del pedido, mesas que pasan a ocupada o libre
+  (incluida la corrección manual de estado) y el pago marcado como devuelto. Trae `actor_id`; no hay una consulta
+  de "última actividad" por empleado: con este feed solo se ve quien aparece entre los últimos 100 eventos, así
+  que para Equipo probablemente haga falta una migración.
+- Configuración (D5): se guarda con un `update` a `tenants.settings` (la RLS solo deja al admin de ese
+  restaurante; la base exige un entero entre 1 y 168). Al guardar, conserva las otras claves del objeto y confirma
+  que se actualizó una fila: para otros roles el `update` no da error, afecta 0 filas.
+

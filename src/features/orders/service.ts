@@ -1,6 +1,7 @@
 import { supabase } from '../../lib/supabase';
 import { fetchCatalog } from '../catalog/service';
 import { jsonObject } from '../../lib/rpc';
+import type { BoardOrder } from '../dashboard/model';
 
 export interface OrderLine { id: string; product_id: string; quantity: number; unit_price: number; notes: string | null; status: string; cancelled_at: string | null }
 export interface Extra { id: string; order_item_id: string; name: string; extra_price: number }
@@ -14,6 +15,12 @@ export async function openTableOrder(tableId: string): Promise<string> {
   if (error) throw error;
   if (typeof data !== 'string') throw new Error('Invalid order response');
   return data;
+}
+/** Todos los pedidos abiertos del restaurante: primero los que pidieron la cuenta, después por antigüedad. */
+export async function fetchOpenOrdersBoard(signal: AbortSignal): Promise<BoardOrder[]> {
+  const { data, error } = await supabase.rpc('open_orders_board').abortSignal(signal);
+  if (error) throw error;
+  return data ?? [];
 }
 // The database guard stamps cancelled_at/cancelled_by, rejects orders with completed payments,
 // and the sync_table_status trigger frees the table.
