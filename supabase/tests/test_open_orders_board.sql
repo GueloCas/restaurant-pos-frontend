@@ -48,6 +48,26 @@ begin
  end loop;
  report:=report||jsonb_build_array('every role sees all open orders, bill requested first, cancelled excluded');
 
+ -- Entre cuentas pedidas manda la hora de la solicitud, no la apertura del pedido (o1 es el más antiguo).
+ execute 'reset role';
+ perform set_config('request.jwt.claim.sub','',true);
+ update public.dining_tables set status='BILL_REQUESTED' where id=tab1;
+ update public.orders set bill_requested_at=now()-interval '1 minute' where id=o1;
+ update public.orders set bill_requested_at=now()-interval '10 minutes' where id=o2;
+ execute 'set local role authenticated';
+ perform set_config('request.jwt.claim.sub',c::text,true);
+ select * into first from public.open_orders_board() limit 1;
+ if first.order_id<>o2 or first.bill_requested_at is distinct from now()-interval '10 minutes' then raise exception 'FAIL order by bill time %',to_jsonb(first); end if;
+ -- Sin cuenta pedida no se devuelve la hora, aunque quede guardada.
+ execute 'reset role';
+ perform set_config('request.jwt.claim.sub','',true);
+ update public.dining_tables set status='OCCUPIED' where id=tab1;
+ execute 'set local role authenticated';
+ perform set_config('request.jwt.claim.sub',c::text,true);
+ select * into board from public.open_orders_board() b where b.order_id=o1;
+ if board.bill_requested or board.bill_requested_at is not null then raise exception 'FAIL time without request %',to_jsonb(board); end if;
+ report:=report||jsonb_build_array('bill requested orders sort by request time, which is only returned for them');
+
  perform set_config('request.jwt.claim.sub',w2::text,true);
  select * into board from public.open_orders_board() b where b.order_id=o1;
  if board.waiter_id<>w or board.waiter_name<>'Mateo' or board.table_id<>tab1 or board.table_number<>'1' or board.zone<>'Salón' or board.table_status<>'OCCUPIED' or board.bill_requested then raise exception 'FAIL row data %',to_jsonb(board); end if;

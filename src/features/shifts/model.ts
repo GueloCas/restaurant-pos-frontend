@@ -13,3 +13,8 @@ export function shiftError(error: unknown) {
   if (message.includes('SHIFT_FORBIDDEN')) return 'Tu cuenta no tiene acceso a este turno.';
   return 'No pudimos confirmar la operación. Puedes reintentar con los mismos datos o actualizar la caja para comprobar su estado.';
 }
+
+/** Resultado de contar la caja frente a lo esperado. */
+export function differenceLabel(difference: number) {
+  return difference < 0 ? 'Faltante' : difference > 0 ? 'Sobrante' : 'Caja cuadrada';
+}

@@ -500,6 +500,7 @@ export type Database = {
       }
       orders: {
         Row: {
+          bill_requested_at: string | null
           cancellation_reason: string | null
           cancelled_at: string | null
           cancelled_by: string | null
@@ -515,6 +516,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          bill_requested_at?: string | null
           cancellation_reason?: string | null
           cancelled_at?: string | null
           cancelled_by?: string | null
@@ -529,6 +531,7 @@ export type Database = {
           waiter_id?: string | null
         }
         Update: {
+          bill_requested_at?: string | null
           cancellation_reason?: string | null
           cancelled_at?: string | null
           cancelled_by?: string | null
@@ -978,6 +981,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: {
           bill_requested: boolean
+          bill_requested_at: string
           created_at: string
           items_pending: number
           items_sent: number
