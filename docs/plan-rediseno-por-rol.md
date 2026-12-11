@@ -1018,7 +1018,7 @@ _(Cada sesión agrega aquí los cambios que afectan a otras fases.)_
   (10 → 11, solo de desarrollo, usado por eslint), `cross-spawn`, `nanoid`, `brace-expansion` y `set-cookie-parser`. Se agregó
   `@playwright/test` como dependencia de desarrollo.
 - Pruebas de punta a punta (D4), en `e2e/`, con `npm run test:e2e` (`playwright.config.ts`; un solo worker, porque todas comparten la
-  base local). Levantan la app con `vite --mode e2e` en el puerto 5199 (no reutilizan el servidor de desarrollo) y le pasan la URL y la
+  base local). Construyen la app (`vite build --mode e2e`) y la sirven con `vite preview` en el puerto 5199 (no reutilizan el servidor de desarrollo; el CI mostró que cientos de módulos sueltos del servidor de desarrollo se cortan con `ERR_NETWORK_CHANGED` al reiniciar la base) y le pasan la URL y la
   clave de la base local por variables de proceso, que mandan sobre cualquier `.env`.
   - Archivos: `acceso` (cada rol cae en su espacio y no abre los ajenos, selector, último espacio, ingreso fallido), `pedido` (mesero a
     375 px: abrir mesa, productos con y sin opciones, enviar, servir y pedir la cuenta; pedido ajeno en consulta), `cobro` (abrir turno,

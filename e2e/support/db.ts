@@ -15,15 +15,17 @@ export async function resetDatabase() {
     if (Date.now() > deadline) throw new Error('E2E: Auth no volvió a responder tras reiniciar la base.');
     await pause();
   }
-  for (;;) {
+  // Tres lecturas buenas seguidas: justo después del reinicio la red de Docker aún se reconfigura y cae alguna petición.
+  for (let good = 0; good < 3;) {
     try {
       const admin = await asUser('admin');
       const { error } = await admin.from('dining_tables').select('id').limit(1);
-      if (!error) return;
-      throw new Error(error.message);
+      if (error) throw new Error(error.message);
+      good++;
     } catch (failure) {
+      good = 0;
       if (Date.now() > deadline) throw failure;
-      await pause();
     }
+    await pause();
   }
 }

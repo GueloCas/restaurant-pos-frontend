@@ -1,5 +1,5 @@
 import { asUser, cancelOpenOrders, openShift, requestBill, sentOrder, settleCash } from './support/api.ts';
-import { expect, freshDatabase, signIn, test } from './support/test.ts';
+import { expect, freshDatabase, openAs, signIn, test } from './support/test.ts';
 import { pesos } from './support/ui.ts';
 
 freshDatabase();
@@ -42,8 +42,7 @@ test('el cajero cierra el turno con un faltante y el admin lo ve en Cierres de c
   await expect(page.getByRole('heading', { level: 1, name: 'Abre el turno para cobrar' })).toBeVisible();
 
   // El admin ve el cierre con su diferencia.
-  const admin = await browser.newPage();
-  await signIn(admin, 'admin');
+  const { page: admin, context } = await openAs(browser, 'admin');
   await admin.goto('/admin/ventas?tab=cierres');
   const closing = admin.getByRole('list').filter({ hasText: 'Contado' }).getByRole('listitem').first();
   await expect(closing).toContainText(pesos(16000));
@@ -55,4 +54,5 @@ test('el cajero cierra el turno con un faltante y el admin lo ve en Cierres de c
   // La app muestra el faltante como importe negativo.
   await expect(detail.getByText('Diferencia', { exact: true }).locator('..')).toContainText(/-1\.000/);
   await expect(detail).toContainText('Faltó un billete de mil');
+  await context.close();
 });

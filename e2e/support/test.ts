@@ -22,7 +22,12 @@ export function freshDatabase() {
 
 export async function signIn(page: Page, account: Account) {
   await page.goto('/login');
-  await page.getByLabel('Correo electrónico').fill(accounts[account].email);
+  const email = page.getByLabel('Correo electrónico');
+  // Si la red de Docker cambia justo al cargar, Chromium aborta las peticiones (ERR_NETWORK_CHANGED) y la página queda en blanco:
+  // se recarga una vez. Un formulario que sigue sin aparecer después de eso sí es un error de la app y falla.
+  try { await expect(email).toBeVisible({ timeout: 15_000 }); }
+  catch { await page.reload(); }
+  await email.fill(accounts[account].email);
   await page.getByLabel('Contraseña', { exact: true }).fill(seedPassword());
   await page.getByRole('button', { name: 'Ingresar' }).click();
   await expect(page).not.toHaveURL(/\/login/);

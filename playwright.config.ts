@@ -25,7 +25,9 @@ export default defineConfig({
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    command: `npx vite --mode e2e --host 127.0.0.1 --port ${appPort} --strictPort`,
+    // Se sirve el paquete ya construido: son unas pocas peticiones, no cientos de módulos sueltos. Así un cambio de red
+    // de Docker tras reiniciar la base (ERR_NETWORK_CHANGED) casi no tiene dónde caer.
+    command: `npx vite build --mode e2e && npx vite preview --mode e2e --host 127.0.0.1 --port ${appPort} --strictPort`,
     url: `http://127.0.0.1:${appPort}/login`,
     reuseExistingServer: false,
     // Las variables del proceso mandan sobre cualquier .env: la app nunca ve las de producción.
