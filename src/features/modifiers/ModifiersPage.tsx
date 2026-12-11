@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Badge, Button, buttonClass, cardClass, EmptyState, ErrorState, LoadingState, Notice, PageHeader } from '../../components/ui';
+import { Badge, Button, buttonClass, cardClass, EmptyState, ErrorState, LoadingState, Notice, PageHeader, Switch } from '../../components/ui';
 import { useAuth } from '../../context/auth-context';
 import { money } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
@@ -68,9 +68,9 @@ export function ModifiersPage({ embedded = false }: { embedded?: boolean }) {
                       <p className="m-0 text-sm text-muted">{option.extra_price ? `+${money.format(option.extra_price)} por unidad` : 'Sin recargo'}</p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge tone={option.is_available === true ? 'neutral' : 'danger'}>{option.is_available === true ? 'Disponible' : 'Agotada'}</Badge>
+                      {!canChange && <Badge tone={option.is_available === true ? 'neutral' : 'danger'}>{option.is_available === true ? 'Disponible' : 'Agotada'}</Badge>}
                       {canManage && <Button disabled={toggling !== null} onClick={() => setEditor({ kind: 'option', group, option })} aria-label={`Editar opción ${option.name}`}>Editar</Button>}
-                      {canChange && <Button disabled={toggling !== null} onClick={() => void toggle(option)} aria-label={`${option.is_available === true ? 'Marcar agotada' : 'Marcar disponible'}: ${option.name}`}>{toggling === option.id ? 'Guardando…' : option.is_available === true ? 'Marcar agotada' : 'Marcar disponible'}</Button>}
+                      {canChange && <Switch checked={option.is_available === true} label={`${option.name} disponible`} offText="Agotada" busy={toggling === option.id} disabled={toggling !== null} onChange={() => void toggle(option)} />}
                     </div>
                   </li>)}</ul>}
               </section>;

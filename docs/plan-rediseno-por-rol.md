@@ -3,7 +3,7 @@
 > Documento de contexto compartido. Cada sesión de desarrollo debe leerlo completo antes de empezar
 > y trabajar **solo** en la fase que se le asignó. Si una decisión cambia, se actualiza aquí.
 >
-> Última actualización: 2026-12-10 · Estado: **fases 0 a 5 hechas**; la migración de la 4 falta aplicarla en
+> Última actualización: 2026-12-10 · Estado: **fases 0 a 6 hechas**; la migración de la 4 falta aplicarla en
 > producción (ver §9, "Estado")
 >
 > **Regla del repo:** no se crean archivos `.md` en la raíz. La documentación va en `docs/` (versionada) y las
@@ -678,7 +678,7 @@ Las fases 0, 1 y 2 van en serie.
 | 3 · Salón | Hecha | `feature/rediseno-fase-3-salon` | Lint, 59 tests y build en verde; sin cambios en la base. Probado en local en 375 px con mesero (flujo completo y pedido ajeno en consulta, rechazado también por la base) y con admin en modo Salón. Mis mesas también en 1280 px |
 | 4 · Caja | Hecha; migración sin aplicar en producción | `feature/rediseno-fase-4-caja` | Lint, 64 tests, build y 21/21 pruebas SQL en verde. Probado en local con cajero y admin en 375 y 1280 px: efectivo con vuelto, tarjeta con 10 %, doble clic y reintento sin duplicar, bloqueo sin turno, devolución solo del admin, movimiento y cierre con diferencia |
 | 5 · Admin | Hecha; sin cambios en la base | `feature/rediseno-fase-5-admin` | Lint, 77 tests y build en verde. Probado en local con admin en 375, 768 y 1280 px (sin scroll horizontal): Resumen igual a Ventas el mismo día con una devolución de por medio, pedido vacío de 47 min como alerta que lleva a la mesa en Salón, guardado de Configuración conservando otras claves, y mesero y cajero devueltos a su espacio desde todas las rutas de `/admin` |
-| 6 · Diseño visual | Pendiente | | |
+| 6 · Diseño visual | Hecha; sin cambios en la base | `feature/rediseno-fase-6-visual` | Lint, 77 tests y build en verde. Probado en local con admin y cajero en 375, 768 y 1280 px (sin scroll horizontal ni controles bajo 44 px en las rutas de Salón, Caja y Administración, más Home, Login y AcceptInvitation); guardado de Configuración, Carta (producto e interruptor) y Equipo; vista previa de impresión; error de Login. Sin clases de color fuera de los tokens (salvo el ticket impreso) |
 | 7 · Tiempo real y pulido | Pendiente | | |
 
 ### Notas entre fases
@@ -945,3 +945,24 @@ _(Cada sesión agrega aquí los cambios que afectan a otras fases.)_
 - Pruebas de punta a punta (D4): flujos de Administración que valdría cubrir: guardar Configuración (hay que ver que se
   conserven las otras claves) y registrar una devolución y verla en Resumen y Ventas.
 
+**Fase 6 (2026-12-10, rama `feature/rediseno-fase-6-visual`)**
+- Sin migraciones ni cambios de rutas o permisos. La dirección visual no cambió; se completó y pulió. Se decidió y quedó
+  en `docs/DESIGN.md`: sin acento por espacio y sin modo oscuro (el modo oscuro opcional del plan no se hizo).
+- Páginas públicas rehechas con `PublicShell` / `PublicPanel` (`src/components/PublicShell.tsx`) y las primitivas: `Home` es
+  una portada simple (los tres espacios y el acceso), sin cifras ni clientes; `Login` y `AcceptInvitation` conservan su lógica
+  y sus mensajes de error. `ProtectedRoute` usa lo mismo en sus pantallas de espera y de error.
+- `Brand` ya no tiene la variante `inverse` (era del panel verde del Login). `OrderPrint` usa `Button`, `Field` y `Notice`;
+  su hoja `print.css` no cambió (negro sobre blanco a propósito).
+- Cambios aditivos en `components/ui`: primitiva `Switch` (usada en Caja › Agotados, Carta › Productos y Opciones y extras;
+  reemplaza los botones "Marcar agotado/a"), tono `warning` en `Notice`, y `placeholder:text-muted` en `fieldClass`.
+- Detalles: "1 devuelto" / "N devueltos" en el Resumen; selector de fecha con estilo propio (`index.css`); el error de la
+  actividad del Resumen usa `ErrorState`; se quitó `focus:outline-none` de los paneles de pestañas de Carta y Ventas.
+
+**Para la fase 7 (desde la fase 6)**
+- Si Realtime agrega avisos en pantalla, usar `Notice` (con `role`) o `PublicPanel`-style sin colores nuevos: los tokens ya
+  cubren éxito, error, aviso e información.
+- Para las pruebas de punta a punta: la disponibilidad se cambia con `role="switch"` y el nombre accesible
+  "<producto> disponible" (ya no hay botones "Marcar agotado"); el Login tiene los campos "Correo electrónico" y
+  "Contraseña" y el botón "Ingresar" (antes "Ingresar al panel →").
+- Pendiente menor: el selector de fecha muestra el formato del navegador (día-mes-año en Chile, pero depende del idioma
+  del equipo); si se quiere uno fijo habría que reemplazar el `input type="date"`.

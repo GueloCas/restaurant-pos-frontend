@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/auth-context';
 import { canUseWorkspace, defaultWorkspace, workspacePath, type Workspace } from '../lib/workspaces';
-import { Brand } from './Brand';
+import { PublicPanel, PublicShell } from './PublicShell';
+import { Button, Notice } from './ui';
 
 export function ProtectedRoute({ children, workspace }: { children: ReactNode; workspace?: Workspace }) {
   const { session, profile, loading, authError, retryAuth, signOut } = useAuth();
@@ -15,21 +16,20 @@ export function ProtectedRoute({ children, workspace }: { children: ReactNode; w
     catch { setExitError('No pudimos cerrar tu sesión. Vuelve a intentarlo.'); }
     finally { setLeaving(false); }
   };
-  if (loading) return <main className="grid min-h-svh place-items-center px-6"><p role="status" className="text-muted">Verificando tu acceso…</p></main>;
+  if (loading) return <PublicShell><PublicPanel label="Acceso"><p role="status" className="m-0 text-muted">Verificando tu acceso…</p></PublicPanel></PublicShell>;
   if (!session && !authError) return <Navigate to="/login" replace />;
   if (authError || !profile) return (
-    <main className="grid min-h-svh place-items-center p-6">
-      <section className="w-full max-w-md rounded-2xl border border-border bg-surface p-8">
-        <Brand />
-        <h1 className="mb-3 mt-8 text-2xl">No pudimos verificar tu acceso</h1>
-        <p role="alert" className="text-sm text-muted">{authError || 'Tu cuenta necesita un perfil asociado a un restaurante. Contacta al administrador.'}</p>
-        {exitError && <p role="alert" className="mt-4 text-sm text-danger">{exitError}</p>}
+    <PublicShell>
+      <PublicPanel label="Acceso">
+        <h1 className="m-0 text-title">No pudimos verificar tu acceso</h1>
+        <p role="alert" className="mb-0 mt-3 text-muted">{authError || 'Tu cuenta necesita un perfil asociado a un restaurante. Contacta al administrador.'}</p>
+        {exitError && <Notice tone="danger" className="mt-4">{exitError}</Notice>}
         <div className="mt-6 flex flex-wrap gap-3">
-          <button type="button" disabled={leaving} onClick={retryAuth} className="min-h-11 cursor-pointer rounded-xl bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover disabled:opacity-60">Reintentar</button>
-          {session && <button type="button" disabled={leaving} onClick={leave} className="min-h-11 cursor-pointer rounded-xl border border-border px-4 py-2 text-sm disabled:opacity-60">{leaving ? 'Cerrando sesión…' : 'Cerrar sesión'}</button>}
+          <Button variant="primary" disabled={leaving} onClick={retryAuth}>Reintentar</Button>
+          {session && <Button disabled={leaving} onClick={leave}>{leaving ? 'Cerrando sesión…' : 'Cerrar sesión'}</Button>}
         </div>
-      </section>
-    </main>
+      </PublicPanel>
+    </PublicShell>
   );
   // Un espacio no permitido lleva al inicio del espacio por defecto, sin pantalla de "sin acceso".
   if (workspace && !canUseWorkspace(profile.role, workspace)) return <Navigate to={workspacePath(defaultWorkspace(profile.role))} replace />;

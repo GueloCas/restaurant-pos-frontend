@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Button, buttonClass, cardClass, Chips, EmptyState, ErrorState, fieldClass, LoadingState, PageHeader } from '../../../components/ui';
+import { Button, buttonClass, cardClass, Chips, EmptyState, ErrorState, fieldClass, LoadingState, PageHeader, Switch } from '../../../components/ui';
 import { useAuth } from '../../../context/auth-context';
 import { catalogError } from '../../../features/catalog/model';
 import { changeProductAvailability, fetchCatalog, type Product } from '../../../features/catalog/service';
@@ -61,13 +61,7 @@ function Products() {
                   <span className="block break-words font-semibold">{product.name}</span>
                   <span className="block text-sm text-muted">{data.categories.find(category => category.id === product.category_id)?.name ?? 'Sin categoría'}</span>
                 </span>
-                {canChange && <button type="button" role="switch" aria-checked={available} aria-label={`${product.name} disponible`} disabled={toggling !== null || catalog.loading} onClick={() => void toggle(product)}
-                  className="flex min-h-control shrink-0 cursor-pointer items-center gap-3 rounded-lg disabled:cursor-wait disabled:opacity-60">
-                  <span className={`w-24 text-right text-xs font-bold uppercase tracking-wide ${available ? 'text-muted' : 'text-danger'}`}>{toggling === product.id ? 'Guardando…' : available ? 'Disponible' : 'Agotado'}</span>
-                  <span aria-hidden="true" className={`flex h-7 w-12 items-center rounded-full border px-0.5 ${available ? 'justify-end border-primary bg-primary' : 'justify-start border-danger bg-danger-soft'}`}>
-                    <span className={`size-5 rounded-full ${available ? 'bg-primary-foreground' : 'bg-danger'}`} />
-                  </span>
-                </button>}
+                {canChange && <Switch checked={available} label={`${product.name} disponible`} busy={toggling === product.id} disabled={toggling !== null || catalog.loading} onChange={() => void toggle(product)} />}
               </li>;
             })}</ul>}
         </>}

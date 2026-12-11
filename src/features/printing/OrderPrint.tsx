@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Modal } from '../../components/Modal';
+import { Button, buttonClass, Field, fieldClass, Notice } from '../../components/ui';
 import { fetchPrintableOrder } from './service';
 import { printItems, printItemTotal, printLabels, type PrintableOrder, type PrintScope } from './model';
 import './print.css';
@@ -35,19 +36,18 @@ function Preview({ orderId, onClose }: { orderId: string; onClose: () => void })
     return () => { document.title = title; };
   }, [order, scope]);
   const empty = order && !printItems(order, scope).length;
-  const button = 'min-h-11 rounded-xl border border-border px-4 py-2 text-sm font-medium text-primary hover:bg-primary-soft disabled:opacity-50';
   return <Modal title="Imprimir pedido" onClose={onClose}>
-    {error ? <div role="alert"><p className="mb-4 text-sm text-danger">No pudimos preparar el pedido para imprimir.</p><button className={button} onClick={() => { setError(false); setRevision(value => value + 1); }}>Reintentar</button></div> : !order ? <p role="status" className="text-sm text-muted">Preparando pedido…</p> : <>
-      <label className="block text-sm">Contenido<select value={scope} onChange={event => setScope(event.target.value as PrintScope)} className="mt-2 min-h-11 w-full rounded-xl border border-border bg-surface px-3">{Object.entries(printLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+    {error ? <div className="flex flex-col items-start gap-4"><Notice tone="danger" className="w-full">No pudimos preparar el pedido para imprimir.</Notice><Button variant="primary" onClick={() => { setError(false); setRevision(value => value + 1); }}>Reintentar</Button></div> : !order ? <p role="status" className="m-0 text-sm text-muted">Preparando pedido…</p> : <>
+      <Field label="Contenido"><select value={scope} onChange={event => setScope(event.target.value as PrintScope)} className={fieldClass}>{Object.entries(printLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
       <p className="my-4 text-sm text-muted">Formato de 80 mm. En el diálogo del navegador puedes imprimir o guardar como PDF. Desactiva los encabezados y pies de página del navegador para obtener un ticket limpio.</p>
-      {empty ? <p role="status" className="my-5 rounded-xl bg-warning-soft p-4 text-sm text-warning">No hay productos para {scope === 'ALL' ? 'imprimir en este pedido' : printLabels[scope].toLocaleLowerCase('es')}.</p> : <div className="overflow-x-auto rounded-xl bg-background p-3"><Receipt order={order} scope={scope} preparedAt={preparedAt} /></div>}
-      {printError && <p role="alert" className="mt-4 text-sm text-danger">{printError}</p>}
-      <button disabled={Boolean(empty)} className={button + ' mt-5 w-full'} onClick={() => { setPrintError(''); try { window.print(); } catch { setPrintError('No pudimos abrir la impresión. Revisa la configuración de tu navegador.'); } }}>Imprimir / Guardar como PDF</button>
+      {empty ? <Notice tone="warning" className="my-5">No hay productos para {scope === 'ALL' ? 'imprimir en este pedido' : printLabels[scope].toLocaleLowerCase('es')}.</Notice> : <div className="overflow-x-auto rounded-lg bg-background p-3"><Receipt order={order} scope={scope} preparedAt={preparedAt} /></div>}
+      {printError && <Notice tone="danger" className="mt-4">{printError}</Notice>}
+      <Button variant="primary" disabled={Boolean(empty)} className="mt-5 w-full" onClick={() => { setPrintError(''); try { window.print(); } catch { setPrintError('No pudimos abrir la impresión. Revisa la configuración de tu navegador.'); } }}>Imprimir / Guardar como PDF</Button>
       {!empty && createPortal(<div id="order-print-root"><Receipt order={order} scope={scope} preparedAt={preparedAt} /></div>, document.body)}
     </>}
   </Modal>;
 }
-const triggerClass = 'mt-5 min-h-11 rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium text-primary hover:bg-primary-soft';
+const triggerClass = buttonClass('secondary', 'md', 'mt-5');
 export function OrderPrint({ orderId, className = triggerClass, label = 'Imprimir pedido' }: { orderId: string; className?: string; label?: string }) {
   const [open, setOpen] = useState(false);
   return <><button type="button" onClick={() => setOpen(true)} className={className}>{label}</button>{open && <Preview orderId={orderId} onClose={() => setOpen(false)} />}</>;

@@ -27,7 +27,7 @@ export function Sales() {
   return <>
     <PageHeader title="Ventas" description="Cobros, cierres de caja, anulaciones y devoluciones." />
     <Tabs id={id} label="Informes" items={[...tabs]} value={tab} onChange={choose} />
-    <div {...tabPanelProps(id, tab)} className="flex flex-col gap-stack focus:outline-none">
+    <div {...tabPanelProps(id, tab)} className="flex flex-col gap-stack">
       {tab !== 'cierres' && <RangeForm range={range} onApply={setRange} />}
       {tab === 'cobros' && <SalesPage key={reportKey} range={range} />}
       {tab === 'cierres' && <Closings />}
