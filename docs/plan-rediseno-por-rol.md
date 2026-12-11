@@ -606,13 +606,55 @@ quedan clases de color sueltas fuera de los tokens.
 
 ### Fase 7 · Tiempo real y pulido
 
-1. **Supabase Realtime** en `orders`, `order_items` y `dining_tables` para Mis mesas, Cola de cobros y Salón.
-   Hay que habilitar la publicación y confirmar que respeta la RLS. El sondeo de la fase 2 queda como respaldo.
-2. **Avisos en pantalla:** "La mesa 4 pidió la cuenta" en Caja y "Pedido de mesa 2 enviado" en Salón.
-3. *(Opcional)* PWA para Salón: instalable en el celular, con pantalla siempre encendida mientras hay un
-   pedido abierto.
-4. *(Opcional)* Pruebas end-to-end (D4) de los tres flujos críticos: tomar pedido, cobrar y cerrar turno.
-5. CI en GitHub Actions si no se hizo en la fase 0.
+Se hace en dos sesiones, en este orden, cada una con su rama y su PR hacia `develop`.
+
+#### Fase 7A · Calidad
+
+**Objetivo:** que GitHub revise cada PR y que los flujos críticos estén cubiertos antes de tocar el tiempo real.
+
+1. **Dependencias:** corregir las 15 vulnerabilidades de `npm audit` (1 crítica, 5 altas, 9 moderadas; en producción solo
+   afecta `react-router`). Todas tienen arreglo sin cambio de versión mayor: `npm audit fix`, nunca `--force`.
+2. **Pruebas de punta a punta (D4)** con Playwright en `e2e/`, contra Supabase local y las cuentas de `seed.sql`:
+   - tomar pedido: abrir mesa, agregar productos (uno con opciones), enviar, marcar servido y pedir la cuenta (375 px);
+   - cobrar: abrir turno, cobrar en efectivo con vuelto y con tarjeta y 10 % de propina;
+   - cerrar turno con diferencia y verla en Cierres de caja;
+   - accesos: cada rol cae en su espacio y no abre los ajenos;
+   - devolución del admin visible en Resumen y Ventas.
+
+   Deben negarse a correr si la URL de Supabase no es local, partir de una base recién reiniciada y ubicar los
+   elementos por rol y nombre accesible. `npm test` no debe recoger estos archivos.
+3. **CI** en GitHub Actions, en PR y push a `develop` y `main`: un trabajo con `npm ci`, lint, `npm test` y build; otro que
+   levanta Supabase local y corre `db:test` y las pruebas de punta a punta. Sin secretos ni conexión a producción.
+4. **Proteger `main` y `develop`** exigiendo el CI. Lo configura el usuario en GitHub.
+
+**Criterios de aceptación:** `npm audit` sin vulnerabilidades altas ni críticas; los flujos pasan dos veces seguidas en
+local; el CI pasa en el PR y falla si se rompe una prueba.
+
+#### Fase 7B · Tiempo real y avisos
+
+**Objetivo:** que los cambios de un equipo se vean en los demás en un par de segundos, sin actualizar a mano.
+
+1. **Migración:** agregar `order_items` y `dining_tables` a la publicación `supabase_realtime` (`orders` ya está), con
+   prueba y reversión. No se relaja ninguna política.
+2. **El evento es solo una señal:** al recibir un cambio se vuelve a pedir la consulta de siempre (`open_orders_board`,
+   etc.). Nunca se arma la pantalla con los datos del evento. Los eventos seguidos se agrupan en una sola recarga.
+3. **Un canal por sesión**, compartido por las pantallas y cerrado al salir. Lo usan Mis mesas, Salón, Pedido, Cola de
+   cobros, Cobro, y el Salón y el Resumen de Administración. Se conserva `useResource` (D6: sin TanStack Query).
+4. **El sondeo queda como respaldo** y cubre los cortes. Al reconectar o volver a la pestaña se recarga de inmediato.
+5. **Avisos en pantalla**, calculados al comparar dos lecturas del tablero con una función pura y probada:
+   - Caja: "La mesa 4 pidió la cuenta".
+   - Salón: "Pedido de la mesa 2 enviado", solo para quien atiende la mesa.
+   - La primera carga no avisa, un cambio no avisa dos veces y no se avisa en el equipo que hizo la acción.
+6. **Sonido opcional en Caja:** tono corto al pedirse una cuenta. Viene apagado, se activa con un botón y se recuerda por
+   equipo. Sin archivos de audio de terceros.
+
+**Criterios de aceptación**
+- Con dos sesiones abiertas, pedir la cuenta en Salón aparece en la Cola de cobros en menos de 3 segundos, con su aviso.
+- Con Realtime cortado, las pantallas siguen actualizándose por sondeo.
+- No llegan eventos de otro restaurante (probado con `admin@otro.test`).
+- Actualizar una pantalla no borra lo que el usuario está escribiendo ni cierra un diálogo abierto.
+
+**Para después de la fase 7 (sin decidir):** publicar la app en internet y PWA para Salón.
 
 ---
 
@@ -623,9 +665,9 @@ quedan clases de color sueltas fuera de los tokens.
 | D1 | ¿El cajero tiene acceso al espacio Salón? (hoy tiene `createOrders` y `editOtherOrders`) | **Aprobada (2026-12-08):** sí, con Caja como espacio por defecto; sirve para pedidos en el mesón y para supervisar. |
 | D2 | ¿Librería de gráficos para "ventas por hora"? | **Aprobada (2026-12-09):** ninguna; barras en CSS o SVG hechas a mano (un solo gráfico). Revisar si se piden más. |
 | D3 | ¿Librería de iconos? | **Aprobada (2026-12-08):** `lucide-react`, liviana, se importa por icono y tiene buen estilo de línea. |
-| D4 | ¿Pruebas de componentes y end-to-end? | Mantener `node:test` para la lógica pura y agregar Playwright en la fase 7 para 3 flujos. Vitest y Testing Library solo si las pruebas de componentes resultan necesarias. |
+| D4 | ¿Pruebas de componentes y end-to-end? | **Aprobada (2026-12-10):** Playwright para los flujos críticos, en local y en el CI (fase 7A). Se mantiene `node:test` para la lógica pura, sin Vitest ni Testing Library. |
 | D5 | ¿Configuración del restaurante (`tenants.settings jsonb`)? | **Aprobada (2026-12-08):** sí, solo con `stale_order_hours` (4 si falta). La base y el tipo se agregaron en la fase 2; la pantalla llega en la fase 5. |
-| D6 | ¿Librería de datos (TanStack Query) en vez de `useResource`? | No por ahora; `useResource` basta. Reevaluar en la fase 7 si Realtime complica el caché. |
+| D6 | ¿Librería de datos (TanStack Query) en vez de `useResource`? | **Decidida (2026-12-10):** no; con Realtime como señal de recarga, `useResource` basta. |
 | D7 | ¿Dónde viven las cuentas de prueba? | Ver §8. |
 
 ---
@@ -679,7 +721,8 @@ Las fases 0, 1 y 2 van en serie.
 | 4 · Caja | Hecha; migración sin aplicar en producción | `feature/rediseno-fase-4-caja` | Lint, 64 tests, build y 21/21 pruebas SQL en verde. Probado en local con cajero y admin en 375 y 1280 px: efectivo con vuelto, tarjeta con 10 %, doble clic y reintento sin duplicar, bloqueo sin turno, devolución solo del admin, movimiento y cierre con diferencia |
 | 5 · Admin | Hecha; sin cambios en la base | `feature/rediseno-fase-5-admin` | Lint, 77 tests y build en verde. Probado en local con admin en 375, 768 y 1280 px (sin scroll horizontal): Resumen igual a Ventas el mismo día con una devolución de por medio, pedido vacío de 47 min como alerta que lleva a la mesa en Salón, guardado de Configuración conservando otras claves, y mesero y cajero devueltos a su espacio desde todas las rutas de `/admin` |
 | 6 · Diseño visual | Hecha; sin cambios en la base | `feature/rediseno-fase-6-visual` | Lint, 77 tests y build en verde. Probado en local con admin y cajero en 375, 768 y 1280 px (sin scroll horizontal ni controles bajo 44 px en las rutas de Salón, Caja y Administración, más Home, Login y AcceptInvitation); guardado de Configuración, Carta (producto e interruptor) y Equipo; vista previa de impresión; error de Login. Sin clases de color fuera de los tokens (salvo el ticket impreso) |
-| 7 · Tiempo real y pulido | Pendiente | | |
+| 7A · Calidad (CI, e2e, dependencias) | Hecha; sin cambios en la base | `feature/rediseno-fase-7a-calidad` | `npm audit` en 0 (15 vulnerabilidades corregidas con `npm audit fix`, sin `--force`). Playwright en `e2e/`: 27 pruebas en 5 archivos, verdes dos veces seguidas en local; `npm run test:e2e`. CI en `.github/workflows/ci.yml`. Lint, 80 tests y build en verde. Falta que el usuario proteja `main` y `develop` (ver notas) |
+| 7B · Tiempo real y avisos | Pendiente | | Después de la 7A (ya fusionada) |
 
 ### Notas entre fases
 
@@ -966,3 +1009,56 @@ _(Cada sesión agrega aquí los cambios que afectan a otras fases.)_
   "Contraseña" y el botón "Ingresar" (antes "Ingresar al panel →").
 - Pendiente menor: el selector de fecha muestra el formato del navegador (día-mes-año en Chile, pero depende del idioma
   del equipo); si se quiere uno fijo habría que reemplazar el `input type="date"`.
+
+**Fase 7A (2026-12-11, rama `feature/rediseno-fase-7a-calidad`)**
+- Sin migraciones ni cambios en la app. Las pruebas no descubrieron errores de la aplicación.
+- Dependencias: `npm audit fix` (sin `--force`) dejó 0 vulnerabilidades. Solo cambió `package-lock.json`, todo dentro del rango
+  de `package.json`: `vite` 8.3.1 → 8.4.2, `react-router` y `react-router-dom` 7.18.4 → 7.18.7, `eslint` 10.11 → 10.16,
+  `typescript-eslint` 8.71 → 8.75, `rolldown` 1.2.11 → 1.4.0, `zod` 4.6.5 → 4.6.7, `postcss`, `source-map-js`, `minimatch`
+  (10 → 11, solo de desarrollo, usado por eslint), `cross-spawn`, `nanoid`, `brace-expansion` y `set-cookie-parser`. Se agregó
+  `@playwright/test` como dependencia de desarrollo.
+- Pruebas de punta a punta (D4), en `e2e/`, con `npm run test:e2e` (`playwright.config.ts`; un solo worker, porque todas comparten la
+  base local). Levantan la app con `vite --mode e2e` en el puerto 5199 (no reutilizan el servidor de desarrollo) y le pasan la URL y la
+  clave de la base local por variables de proceso, que mandan sobre cualquier `.env`.
+  - Archivos: `acceso` (cada rol cae en su espacio y no abre los ajenos, selector, último espacio, ingreso fallido), `pedido` (mesero a
+    375 px: abrir mesa, productos con y sin opciones, enviar, servir y pedir la cuenta; pedido ajeno en consulta), `cobro` (abrir turno,
+    efectivo con vuelto, tarjeta con 10 % y doble clic sin duplicar el pago), `cierre` (cierre con faltante visto en Cierres de caja) y
+    `devolucion` (el cajero no devuelve; el admin devuelve y se ve en Ventas, Devoluciones y Resumen).
+  - Seguridad: `e2e/support/env.ts` rechaza cualquier URL que no sea `127.0.0.1` o `localhost` (probado en `tests/e2e-guard.test.mjs`),
+    y cada prueba corta las peticiones a dominios de Supabase en la nube y falla si las hay.
+  - Aislamiento: cada archivo llama a `freshDatabase()` (`supabase db reset`, ~25 s, y espera a que Auth y la API respondan) y no depende
+    de otros; dentro de un archivo, los flujos largos van en serie. El estado previo se arma por RPC con `e2e/support/api.ts`.
+  - `npm test` no las recoge (son `.spec.ts` en `e2e/`); `tsc -b` sí las revisa (`tsconfig.e2e.json`) y ESLint las lee con globales de Node.
+- CI (`.github/workflows/ci.yml`): en PR y push a `develop` y `main`; permisos `contents: read`, sin secretos, con cancelación de
+  ejecuciones repetidas. Trabajo `calidad` (`npm ci`, lint, `npm test`, build) y trabajo `e2e` (`supabase start` sin los servicios que la app
+  no usa, `db:test`, `test:e2e`; si algo falla sube `playwright-report/` y `test-results/` como artefacto `reporte-playwright`). Las acciones
+  van por versión mayor (`@v4`), no por hash.
+
+**Para la fase 7B (desde la 7A)**
+- **Realtime sigue activo en el CI**: el `supabase start` del workflow omite `studio, imgproxy, mailpit, vector, logflare, edge-runtime,
+  supavisor, postgres-meta, storage-api`, pero no `realtime`. Si la 7B necesita otro de esos servicios, hay que quitarlo de la lista.
+- Cada archivo e2e hace `db reset`, que reinicia los contenedores y corta cualquier canal Realtime. Una prueba de 7B que mire tiempos
+  debe abrir sus sesiones después del reinicio (`beforeAll` ya espera a Auth y a la API; si hace falta esperar a Realtime, agregarlo en
+  `e2e/support/db.ts`).
+- Para "dos sesiones" usa `openAs(browser, cuenta, viewport?)` de `e2e/support/test.ts` (otro contexto, con la misma guarda contra la nube).
+  Ya hay flujos para armar el estado: `sentOrder`, `requestBill`, `settleCash`, `openShift`, `cancelOpenOrders` en `e2e/support/api.ts`.
+- Las pruebas de la 7B que digan "sin Realtime sigue el sondeo" deben cortar el canal en el navegador (por ejemplo, bloqueando
+  `**/realtime/**` con `context.route`), no detener contenedores. Las pantallas se refrescan hoy cada 15 a 60 s.
+- `e2e/support/api.ts` crea el cliente con un transporte Realtime vacío porque el Node 20 local no trae WebSocket nativo. Si una prueba de
+  7B necesita suscribirse desde Node, hay que instalar `ws` o usar Node 22 (el CI ya usa 22).
+- El seed trae dos pedidos abiertos (mesa 2 del mesero, mesa T1 del admin): una prueba que cierre turno debe anularlos antes
+  (`cancelOpenOrders`) y las que abren mesas usan otras (1 a 6, B1, B2…). Con ellos, Mis mesas del mesero trae 1 pedido.
+- Nombres accesibles útiles: mesa libre = botón "Mesa N Disponible"; mesa ocupada = enlace "Mesa N …"; cola = enlace "Cobrar mesa N" (o
+  "Revisar mesa N" si no se puede cobrar); avisos de la app salen con `role="status"` (`Notice`) y los errores con `role="alert"`.
+- Observación sin corregir: el faltante de caja se muestra como `$-1.000` en el detalle del cierre (así lo entrega `Intl` con es-CL en
+  Chromium). Es solo de presentación; si se cambia, ajustar `e2e/cierre.spec.ts` (busca `-1.000`).
+
+**Qué debe configurar el usuario en GitHub (fase 7A, paso 4)**
+- En el repositorio, Settings › Branches (o Rules › Rulesets), una regla para `main` y otra para `develop`:
+  - Require a pull request before merging (con al menos 1 aprobación si hay más de una persona; si trabaja solo, sin aprobación).
+  - Require status checks to pass before merging, con "Require branches to be up to date". Marcar los dos trabajos del CI:
+    **"Lint, pruebas y build"** y **"Base local, pruebas SQL y punta a punta"** (aparecen en la lista después de la primera ejecución).
+  - Block force pushes y restrict deletions.
+- En Settings › Actions › General: "Workflow permissions" en "Read repository contents" (el workflow ya pide solo lectura) y, para PR
+  de gente de fuera, "Require approval for first-time contributors" o más estricto.
+- Opcional: activar Dependabot alerts y security updates para que `npm audit` no vuelva a acumular avisos.

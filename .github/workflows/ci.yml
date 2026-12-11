@@ -1,0 +1,77 @@
+name: CI
+
+# Revisa cada PR y cada push a develop y main. No usa secretos ni se conecta a producción:
+# las pruebas de punta a punta corren contra un Supabase local que levanta el propio trabajo.
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+
+# Un push nuevo a la misma rama o PR cancela la revisión anterior.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+# Solo lectura del repositorio; ningún trabajo necesita más.
+permissions:
+  contents: read
+
+jobs:
+  calidad:
+    name: Lint, pruebas y build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      # El build revisa tipos (`tsc -b`, también de e2e/) y arma el paquete. Las variables son de relleno:
+      # solo hace falta que existan; ninguna apunta a un Supabase real.
+      - run: npm run build
+        env:
+          VITE_SUPABASE_URL: http://127.0.0.1:54321
+          VITE_SUPABASE_PUBLISHABLE_KEY: clave-de-relleno-para-el-build
+
+  e2e:
+    name: Base local, pruebas SQL y punta a punta
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Supabase local desde supabase/migrations y supabase/seed.sql. Se omiten los servicios que la app no usa.
+      - name: Levantar Supabase local
+        run: npx supabase start -x studio,imgproxy,mailpit,vector,logflare,edge-runtime,supavisor,postgres-meta,storage-api
+      - name: Pruebas SQL
+        run: npm run db:test
+      - name: Instalar Chromium
+        run: npx playwright install --with-deps chromium
+      # Cada archivo de e2e/ reinicia la base antes de correr y rechaza cualquier URL que no sea local.
+      - name: Pruebas de punta a punta
+        run: npm run test:e2e
+      - name: Guardar el reporte de Playwright
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reporte-playwright
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Detener Supabase local
+        if: always()
+        run: npx supabase stop --no-backup
