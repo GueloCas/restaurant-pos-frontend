@@ -1,39 +1,36 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Modal } from '../../components/Modal';
+import { Button, Field, fieldClass, Notice } from '../../components/ui';
 import { saveCategory, type Category, type CategoryInput } from './service';
 import { catalogError, validCatalogName, validCategoryOrder } from './model';
 
-export function CategoryForm({ tenantId, categories, onClose, onSaved }: { tenantId: string; categories: Category[]; onClose: () => void; onSaved: () => void }) {
-  const [newId] = useState(() => crypto.randomUUID());
-  const [selectedId, setSelectedId] = useState('');
-  const [name, setName] = useState('');
-  const [destination, setDestination] = useState<CategoryInput['print_destination']>('KITCHEN');
-  const [order, setOrder] = useState('0');
+/** Crea una categoría o edita la que se le pasa. `nextOrder` es el orden sugerido para una nueva. */
+export function CategoryForm({ tenantId, category, nextOrder = 0, onClose, onSaved }: { tenantId: string; category?: Category; nextOrder?: number; onClose: () => void; onSaved: () => void }) {
+  const [id] = useState(() => category?.id ?? crypto.randomUUID());
+  const [name, setName] = useState(category?.name ?? '');
+  const [destination, setDestination] = useState<CategoryInput['print_destination']>(category?.print_destination === 'BAR' ? 'BAR' : 'KITCHEN');
+  const [order, setOrder] = useState(String(category?.sort_order ?? nextOrder));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const busy = useRef(false);
-  const previous = categories.find(category => category.id === selectedId);
-  const select = (id: string) => {
-    const category = categories.find(item => item.id === id);
-    setSelectedId(id); setName(category?.name ?? ''); setDestination(category?.print_destination === 'BAR' ? 'BAR' : 'KITCHEN'); setOrder(String(category?.sort_order ?? 0)); setError('');
-  };
   const valid = validCatalogName(name) && order.trim() !== '' && validCategoryOrder(Number(order));
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!valid || busy.current) return;
     busy.current = true; setSaving(true); setError('');
-    try { await saveCategory(tenantId, previous?.id ?? newId, { name, print_destination: destination, sort_order: Number(order) }, previous); onSaved(); }
+    try { await saveCategory(tenantId, id, { name, print_destination: destination, sort_order: Number(order) }, category); onSaved(); }
     catch (failure) { setError(catalogError(failure)); }
     finally { busy.current = false; setSaving(false); }
   };
-  return <Modal title="Administrar categorías" busy={saving} onClose={onClose}>
-    <form onSubmit={submit}><fieldset disabled={saving} className="space-y-5">
-      <div><label htmlFor="category-edit" className="mb-2 block text-sm font-medium">Categoría a editar</label><select id="category-edit" value={selectedId} onChange={event => select(event.target.value)} className="min-h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm"><option value="">Crear nueva categoría</option>{categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></div>
-      <div><label htmlFor="category-name" className="mb-2 block text-sm font-medium">Nombre</label><input id="category-name" value={name} onChange={event => setName(event.target.value)} required maxLength={100} className="min-h-11 w-full rounded-xl border border-border px-3 text-sm" /></div>
-      <div><label htmlFor="category-destination" className="mb-2 block text-sm font-medium">Destino de las comandas</label><select id="category-destination" value={destination} onChange={event => setDestination(event.target.value as CategoryInput['print_destination'])} className="min-h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm"><option value="KITCHEN">Cocina</option><option value="BAR">Barra</option></select><p className="mt-2 text-xs text-muted">Se aplicará a los nuevos envíos de productos de esta categoría.</p></div>
-      <div><label htmlFor="category-order" className="mb-2 block text-sm font-medium">Orden en la carta</label><input id="category-order" type="number" min="0" max="2147483647" step="1" required value={order} onChange={event => setOrder(event.target.value)} className="min-h-11 w-full rounded-xl border border-border px-3 text-sm" /></div>
-      {error && <p role="alert" className="rounded-xl bg-danger-soft p-4 text-sm text-danger">{error}</p>}
-      <div className="flex flex-wrap justify-end gap-3"><button type="button" onClick={onClose} className="min-h-11 cursor-pointer rounded-xl border border-border px-4 py-2 text-sm">Cancelar</button><button type="submit" disabled={saving || !valid} className="min-h-11 cursor-pointer rounded-xl bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover disabled:opacity-50">{saving ? 'Guardando…' : previous ? 'Guardar cambios' : 'Crear categoría'}</button></div>
+  return <Modal title={category ? 'Editar categoría' : 'Nueva categoría'} busy={saving} onClose={onClose}>
+    <form onSubmit={submit}><fieldset disabled={saving} className="m-0 flex min-w-0 flex-col gap-stack border-0 p-0">
+      <Field label="Nombre"><input value={name} onChange={event => setName(event.target.value)} required maxLength={100} className={fieldClass} /></Field>
+      <Field label="Destino de las comandas" hint="Se aplica a los nuevos envíos de productos de esta categoría.">
+        <select value={destination} onChange={event => setDestination(event.target.value as CategoryInput['print_destination'])} className={fieldClass}><option value="KITCHEN">Cocina</option><option value="BAR">Barra</option></select>
+      </Field>
+      <Field label="Orden en la carta" hint="Las categorías con número menor aparecen primero."><input type="number" min="0" max="2147483647" step="1" required value={order} onChange={event => setOrder(event.target.value)} className={fieldClass} /></Field>
+      {error && <Notice tone="danger">{error}</Notice>}
+      <div className="flex flex-wrap justify-end gap-3"><Button onClick={onClose}>Cancelar</Button><Button type="submit" variant="primary" disabled={saving || !valid}>{saving ? 'Guardando…' : category ? 'Guardar cambios' : 'Crear categoría'}</Button></div>
     </fieldset></form>
   </Modal>;
 }

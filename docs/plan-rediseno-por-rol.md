@@ -3,7 +3,7 @@
 > Documento de contexto compartido. Cada sesión de desarrollo debe leerlo completo antes de empezar
 > y trabajar **solo** en la fase que se le asignó. Si una decisión cambia, se actualiza aquí.
 >
-> Última actualización: 2026-12-09 · Estado: **fases 0 a 4 hechas**; la migración de la 4 falta aplicarla en
+> Última actualización: 2026-12-10 · Estado: **fases 0 a 5 hechas**; la migración de la 4 falta aplicarla en
 > producción (ver §9, "Estado")
 >
 > **Regla del repo:** no se crean archivos `.md` en la raíz. La documentación va en `docs/` (versionada) y las
@@ -677,7 +677,7 @@ Las fases 0, 1 y 2 van en serie.
 | 2 · Datos para tableros | Hecha y aplicada en producción | `feature/rediseno-fase-2-datos` | Lint, 50 tests, build y 20/20 pruebas SQL en verde. Historial de producción reparado y 5 migraciones aplicadas (2026-12-08). Advisors de seguridad sin avisos nuevos (queda "leaked password protection", anterior). La rama salió de `feature/rediseno-fase-1-espacios` porque `develop` aún no tenía la fase 1 |
 | 3 · Salón | Hecha | `feature/rediseno-fase-3-salon` | Lint, 59 tests y build en verde; sin cambios en la base. Probado en local en 375 px con mesero (flujo completo y pedido ajeno en consulta, rechazado también por la base) y con admin en modo Salón. Mis mesas también en 1280 px |
 | 4 · Caja | Hecha; migración sin aplicar en producción | `feature/rediseno-fase-4-caja` | Lint, 64 tests, build y 21/21 pruebas SQL en verde. Probado en local con cajero y admin en 375 y 1280 px: efectivo con vuelto, tarjeta con 10 %, doble clic y reintento sin duplicar, bloqueo sin turno, devolución solo del admin, movimiento y cierre con diferencia |
-| 5 · Admin | Pendiente | | |
+| 5 · Admin | Hecha; sin cambios en la base | `feature/rediseno-fase-5-admin` | Lint, 77 tests y build en verde. Probado en local con admin en 375, 768 y 1280 px (sin scroll horizontal): Resumen igual a Ventas el mismo día con una devolución de por medio, pedido vacío de 47 min como alerta que lleva a la mesa en Salón, guardado de Configuración conservando otras claves, y mesero y cajero devueltos a su espacio desde todas las rutas de `/admin` |
 | 6 · Diseño visual | Pendiente | | |
 | 7 · Tiempo real y pulido | Pendiente | | |
 
@@ -906,4 +906,42 @@ _(Cada sesión agrega aquí los cambios que afectan a otras fases.)_
   utilizable desde ambos. `ModifiersPage` conserva sus clases antiguas y el enlace "Volver al catálogo".
 - La alerta de pedidos o la actividad del admin pueden usar `bill_requested_at` si necesitan la espera de una
   cuenta; `admin_day_summary` no cambió.
+
+**Fase 5 (2026-12-10, rama `feature/rediseno-fase-5-admin`)**
+- Sin migraciones ni cambios en la base. Todo sale de RPC y consultas que la RLS del admin ya permitía; los nombres de
+  quien anuló o devolvió se resuelven con `staff_directory` (`orders.cancelled_by` apunta a `auth.users`, no a `profiles`).
+- Pantallas en `src/workspaces/admin/pages/`: `Summary` (con `HourChart`), `Floor`, `Menu` (+ `Categories`), `Sales`,
+  `Settings`. Equipo sigue en `features/staff/StaffPage`. Se borraron `CatalogPage`, `TablesPage`, `MenuPage` y `Shortcuts`.
+- Pestañas por URL: `/admin/carta?tab=categorias|opciones` y `/admin/ventas?tab=cierres|anulaciones|devoluciones`
+  (sin `tab` es la primera). `/catalogo/opciones → /admin/carta?tab=opciones` sigue valiendo.
+- `ModifiersPage` acepta `embedded` (pestaña de Carta: sin título ni enlace de vuelta). Sin él conserva el título y el
+  enlace "← Volver a los productos" que usan Salón y Caja; su API no cambió.
+- Resumen: las alertas, "El local, ahora" y la actividad son del momento actual; con otra fecha, un aviso lo dice. Un
+  pedido vacío y viejo trae `EMPTY_ORDER` y `STALE_ORDER`: se muestra solo la primera (`visibleAlerts`). "Ver pedido" y
+  "Revisar mesa" abren `/salon/mesas/:id` (el admin cambia a Salón y ese queda como último espacio).
+- Ventas por hora: el tramo es 9 a 22 h y se amplía si hubo cobros fuera de él (`hourBars`).
+- Cierres de caja usa `ShiftHistory` con `cash_shift_state().history`: solo los últimos 20. Cobros, Anulaciones y
+  Devoluciones comparten un rango de fechas (hora de Chile; `chileRange` respeta el cambio de hora) y paginan de a 20.
+- Configuración: `saveTenant` lee la configuración justo antes, cambia solo `stale_order_hours` y exige exactamente una fila
+  actualizada. El destino de impresión de cada categoría se cambia ahí (guardado al elegir) y también en Carta › Categorías.
+- Cambios aditivos en lo compartido: primitivas `Field` (rótulo que envuelve al control) y `Notice` (`role=status` o
+  `alert`); `ReconcileTable` acepta `className` (por defecto el `mt-4` de antes); `CategoryForm` ahora edita **una**
+  categoría o crea una (antes era un selector dentro del diálogo); `StaffPage` lee `staff_directory` en vez de `profiles`.
+- Decisión que queda abierta: "última actividad" por empleado no se hizo (haría falta una consulta nueva en la base).
+
+**Para la fase 6 (desde la fase 5)**
+- Las pantallas de Administración ya usan solo primitivas y tokens. Siguen con clases sueltas (`text-white`, `rounded-xl
+  border border-border`…): `Home`, `Login`, `AcceptInvitation`, `Brand`, `ProtectedRoute` y `OrderPrint` (vista de impresión).
+- Revisar en Administración: el selector de fecha (`<input type="date">`) usa el estilo del navegador; los conmutadores de
+  disponibilidad de Carta son botones "Marcar agotado", no el interruptor de Caja; el cajón del menú entra bajo 1024 px.
+- Estados de pestaña, vacío y error ya salen de `Tabs`, `EmptyState` y `ErrorState`: un cambio ahí se propaga.
+
+**Para la fase 7 (desde la fase 5)**
+- Resumen y Salón de Administración se actualizan por sondeo (60 s y 20 s con `useResource`); Carta, Equipo, Ventas y
+  Configuración cargan al abrir y tras cada cambio. Realtime puede reemplazar el sondeo del Resumen y de `Floor`
+  (`open_orders_board` + `dining_tables`); lo demás no lo necesita.
+- Las alertas del Resumen salen de `admin_day_summary`, que no se suscribe: si se quieren avisos en pantalla, el aviso
+  debe volver a pedir el resumen.
+- Pruebas de punta a punta (D4): flujos de Administración que valdría cubrir: guardar Configuración (hay que ver que se
+  conserven las otras claves) y registrar una devolución y verla en Resumen y Ventas.
 
