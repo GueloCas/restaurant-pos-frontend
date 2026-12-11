@@ -109,6 +109,7 @@ baja de 44 px).
   (solo cobrar). Tamaños `md` y `lg`.
 - `Badge`: marca cuadrada y texto en mayúsculas; tonos de la tabla de estados.
 - `Card`, `StatTile` (rótulo sobre cifra), `PageHeader`, `Tabs`, `LoadingState`, `ErrorState`, `EmptyState`.
+- `Field` (rótulo sobre un control, con texto de ayuda) y `Notice` (confirmación o error de un formulario, con el `role` que corresponde).
 - `Chips`: filtro de una opción en una fila que se desliza (zonas, categorías, "Mías / Todas"); con `wrap` salta de
   línea (propina y medio de pago).
 - `Modal` (en `src/components`): con `sheet` es una hoja inferior para el celular.
@@ -141,8 +142,13 @@ como navegación. Iconos: `lucide-react`.
 
 ## Pendiente
 
-- Pantallas actuales: heredan color, tipografía y esquinas, pero conservan sus clases; se rehacen sobre las
-  primitivas en las fases 3 a 5 (Salón y Caja ya están, salvo Acompañamientos y extras y la vista de impresión).
+- Salón, Caja y Administración ya están sobre las primitivas. Quedan con clases propias la vista de impresión
+  (`OrderPrint`) y las páginas públicas.
 - Páginas públicas (`Home`, `Login`, `AcceptInvitation`): fase 6.
 - Sin decidir: modo oscuro para Salón (fase 6).
 - Decidido (2026-12-09): el selector de espacio no tiene color de acento; muestra solo el nombre.
+- Administración (fase 5): las listas son filas de `h-row` dentro de un `Card` (`cardClass` con `overflow-hidden`), sin
+  cabecera de columnas; en el celular las acciones pasan a una segunda línea. El gráfico de ventas por hora son barras de
+  CSS en tinta, con las horas sin cobros como una línea gris. Ámbar solo en las alertas que piden atención; los avisos
+  informativos van en `info`.
+

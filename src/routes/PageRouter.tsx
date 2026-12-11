@@ -9,12 +9,12 @@ import { SalonLayout } from '../workspaces/salon/SalonLayout';
 import { CajaLayout } from '../workspaces/caja/CajaLayout';
 import { ShiftRequired } from '../workspaces/caja/ShiftRequired';
 import { Summary } from '../workspaces/admin/pages/Summary';
-import { Settings } from '../workspaces/admin/pages/Settings';
 import { HomeRedirect, LegacyRedirect } from './redirects';
 const StaffPage = lazy(() => import('../features/staff/StaffPage').then(module => ({ default: module.StaffPage })));
-const SalesPage = lazy(() => import('../features/sales/SalesPage').then(module => ({ default: module.SalesPage })));
-const MenuPage = lazy(() => import('../workspaces/MenuPage').then(module => ({ default: module.MenuPage })));
-const TablesPage = lazy(() => import('../features/tables/TablesPage').then(module => ({ default: module.TablesPage })));
+const AdminSales = lazy(() => import('../workspaces/admin/pages/Sales').then(module => ({ default: module.Sales })));
+const AdminMenu = lazy(() => import('../workspaces/admin/pages/Menu').then(module => ({ default: module.Menu })));
+const AdminFloor = lazy(() => import('../workspaces/admin/pages/Floor').then(module => ({ default: module.Floor })));
+const Settings = lazy(() => import('../workspaces/admin/pages/Settings').then(module => ({ default: module.Settings })));
 const Queue = lazy(() => import('../workspaces/caja/pages/Queue').then(module => ({ default: module.Queue })));
 const ShiftSales = lazy(() => import('../workspaces/caja/pages/ShiftSales').then(module => ({ default: module.ShiftSales })));
 const Availability = lazy(() => import('../workspaces/caja/pages/Availability').then(module => ({ default: module.Availability })));
@@ -36,10 +36,10 @@ export const PageRouter = () => (
 
     <Route path="/admin" element={<ProtectedRoute workspace="admin"><AdminLayout /></ProtectedRoute>}>
       <Route index element={<Summary />} />
-      <Route path="salon" element={<TablesPage />} />
-      <Route path="carta" element={<MenuPage />} />
+      <Route path="salon" element={<AdminFloor />} />
+      <Route path="carta" element={<AdminMenu />} />
       <Route path="equipo" element={<StaffPage />} />
-      <Route path="ventas" element={<SalesPage />} />
+      <Route path="ventas" element={<AdminSales />} />
       <Route path="configuracion" element={<Settings />} />
       <Route path="*" element={<Navigate to="/admin" replace />} />
     </Route>

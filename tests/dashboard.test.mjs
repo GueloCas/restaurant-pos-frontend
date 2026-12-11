@@ -70,3 +70,38 @@ test('database errors are translated', () => {
   assert.match(dashboardError({ code: '42501', message: 'SUMMARY_FORBIDDEN' }), /no tiene acceso/);
   assert.doesNotMatch(dashboardError({ message: 'relation does not exist' }), /relation/);
 });
+
+const { hourBars, hourLabel, visibleAlerts, alertAction } =
+  await import(dataUrl(compile('../src/features/dashboard/model.ts').replace(/'\.\.\/\.\.\/lib\/format'/, `'${formatUrl}'`)));
+
+test('hour bars fill the hours without sales between the first and the last', () => {
+  const bars = hourBars([{ hour: 13, amount: 5000, count: 2 }, { hour: 15, amount: 3000, count: 1 }]);
+  assert.deepEqual(bars.map(bar => bar.hour), [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]);
+  assert.deepEqual(bars.find(bar => bar.hour === 14), { hour: 14, amount: 0, count: 0 });
+  assert.equal(bars.find(bar => bar.hour === 15).amount, 3000);
+});
+test('hour bars widen the range for early or late sales and cope with no sales', () => {
+  const wide = hourBars([{ hour: 7, amount: 100, count: 1 }, { hour: 23, amount: 100, count: 1 }]);
+  assert.equal(wide[0].hour, 7);
+  assert.equal(wide.at(-1).hour, 23);
+  assert.equal(wide.length, 17);
+  const empty = hourBars([]);
+  assert.equal(empty.length, 14);
+  assert.ok(empty.every(bar => bar.amount === 0));
+  assert.equal(hourLabel(9), '09:00');
+});
+test('an empty order that is also stale is listed once, as the empty order', () => {
+  const alert = (type, entity_id) => ({ type, severity: 'warning', message_key: type.toLowerCase(), entity_id, params: {} });
+  const list = [alert('STALE_ORDER', 'a'), alert('EMPTY_ORDER', 'a'), alert('STALE_ORDER', 'b')];
+  assert.deepEqual(visibleAlerts(list).map(item => `${item.type}:${item.entity_id}`), ['EMPTY_ORDER:a', 'STALE_ORDER:b']);
+});
+test('alert actions lead to the table, the menu, the closings or the cancellations', () => {
+  const alert = (type, params = {}) => ({ type, severity: 'info', message_key: '', entity_id: null, params });
+  assert.deepEqual(alertAction(alert('EMPTY_ORDER', { table_id: 't1' })), { label: 'Ver pedido', to: '/salon/mesas/t1' });
+  assert.deepEqual(alertAction(alert('STALE_ORDER', { table_id: 't2' })), { label: 'Ver pedido', to: '/salon/mesas/t2' });
+  assert.deepEqual(alertAction(alert('TABLE_MISMATCH', { table_id: 't3' })), { label: 'Revisar mesa', to: '/salon/mesas/t3' });
+  assert.equal(alertAction(alert('EMPTY_ORDER')), null);
+  assert.equal(alertAction(alert('UNAVAILABLE_PRODUCTS')).to, '/admin/carta');
+  assert.equal(alertAction(alert('SHIFT_DIFFERENCE')).to, '/admin/ventas?tab=cierres');
+  assert.equal(alertAction(alert('CANCELLATIONS_TODAY')).to, '/admin/ventas?tab=anulaciones');
+});

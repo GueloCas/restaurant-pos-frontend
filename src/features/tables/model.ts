@@ -20,3 +20,8 @@ export function tableError(error: unknown) {
   if (message.includes('INVALID_TABLE')) return 'Revisa el número de mesa y el nombre de la zona.';
   return 'No pudimos confirmar el cambio. Puedes reintentar el mismo guardado o actualizar las mesas para verificarlo.';
 }
+
+/** La mesa y sus pedidos abiertos no coinciden: disponible con pedido, u ocupada sin pedido. */
+export function tableMismatch(status: string, hasOpenOrder: boolean): boolean {
+  return (status === 'AVAILABLE') === hasOpenOrder;
+}
