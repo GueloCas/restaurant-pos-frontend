@@ -3,7 +3,8 @@
 > Documento de contexto compartido. Cada sesión de desarrollo debe leerlo completo antes de empezar
 > y trabajar **solo** en la fase que se le asignó. Si una decisión cambia, se actualiza aquí.
 >
-> Última actualización: 2026-12-09 · Estado: **fases 0 a 3 hechas** (ver §9, "Estado")
+> Última actualización: 2026-12-10 · Estado: **fases 0 a 6 hechas**; la migración de la 4 falta aplicarla en
+> producción (ver §9, "Estado")
 >
 > **Regla del repo:** no se crean archivos `.md` en la raíz. La documentación va en `docs/` (versionada) y las
 > instrucciones para Claude en `.claude/CLAUDE.md`.
@@ -675,9 +676,9 @@ Las fases 0, 1 y 2 van en serie.
 | 1 · Espacios y rutas | Hecha | `feature/rediseno-fase-1-espacios` (PR hacia `develop`) | Lint, 43 tests y build en verde. Probado en local con las tres cuentas en 375 y 1280 px (y la cabecera de Salón en 360 px): accesos, redirecciones, selector, último espacio, cajón y sin scroll horizontal |
 | 2 · Datos para tableros | Hecha y aplicada en producción | `feature/rediseno-fase-2-datos` | Lint, 50 tests, build y 20/20 pruebas SQL en verde. Historial de producción reparado y 5 migraciones aplicadas (2026-12-08). Advisors de seguridad sin avisos nuevos (queda "leaked password protection", anterior). La rama salió de `feature/rediseno-fase-1-espacios` porque `develop` aún no tenía la fase 1 |
 | 3 · Salón | Hecha | `feature/rediseno-fase-3-salon` | Lint, 59 tests y build en verde; sin cambios en la base. Probado en local en 375 px con mesero (flujo completo y pedido ajeno en consulta, rechazado también por la base) y con admin en modo Salón. Mis mesas también en 1280 px |
-| 4 · Caja | Pendiente | | |
-| 5 · Admin | Pendiente | | |
-| 6 · Diseño visual | Pendiente | | |
+| 4 · Caja | Hecha; migración sin aplicar en producción | `feature/rediseno-fase-4-caja` | Lint, 64 tests, build y 21/21 pruebas SQL en verde. Probado en local con cajero y admin en 375 y 1280 px: efectivo con vuelto, tarjeta con 10 %, doble clic y reintento sin duplicar, bloqueo sin turno, devolución solo del admin, movimiento y cierre con diferencia |
+| 5 · Admin | Hecha; sin cambios en la base | `feature/rediseno-fase-5-admin` | Lint, 77 tests y build en verde. Probado en local con admin en 375, 768 y 1280 px (sin scroll horizontal): Resumen igual a Ventas el mismo día con una devolución de por medio, pedido vacío de 47 min como alerta que lleva a la mesa en Salón, guardado de Configuración conservando otras claves, y mesero y cajero devueltos a su espacio desde todas las rutas de `/admin` |
+| 6 · Diseño visual | Hecha; sin cambios en la base | `feature/rediseno-fase-6-visual` | Lint, 77 tests y build en verde. Probado en local con admin y cajero en 375, 768 y 1280 px (sin scroll horizontal ni controles bajo 44 px en las rutas de Salón, Caja y Administración, más Home, Login y AcceptInvitation); guardado de Configuración, Carta (producto e interruptor) y Equipo; vista previa de impresión; error de Login. Sin clases de color fuera de los tokens (salvo el ticket impreso) |
 | 7 · Tiempo real y pulido | Pendiente | | |
 
 ### Notas entre fases
@@ -873,3 +874,95 @@ _(Cada sesión agrega aquí los cambios que afectan a otras fases.)_
   restaurante; la base exige un entero entre 1 y 168). Al guardar, conserva las otras claves del objeto y confirma
   que se actualizó una fila: para otros roles el `update` no da error, afecta 0 filas.
 
+**Fase 4 (2026-12-09, rama `feature/rediseno-fase-4-caja`)**
+- Migración `20261209010000_order_bill_requested_at` (con prueba y reversión): columna `orders.bill_requested_at`,
+  la fija `request_order_bill` y `open_orders_board` la devuelve (campo nuevo al final) y ordena por ella las
+  cuentas pedidas. El trigger `guard_bill_requested_at` impide que un cliente la elija, borre o mueva. Pedir la
+  cuenta otra vez conserva la hora; si la mesa había vuelto a "ocupada", la renueva.
+- Cuentas pedidas antes de la migración: se rellenan desde `operation_events` (último paso de la mesa a
+  "Cuenta solicitada"). Ese relleno agrega eventos de auditoría sin autor sobre `orders`; no edita ninguno. Sin
+  registro, queda `null` y la cola muestra la espera "desde que se abrió".
+- **Aplicar la migración antes de publicar este frontend.** Hasta entonces `database.types.ts` tiene los dos
+  campos agregados a mano; se regenera desde producción después del `db push`.
+- Pantallas en `src/workspaces/caja/pages/`: `Queue`, `Checkout`, `Shift`, `ShiftSales`, `Availability`. La barra
+  es `ShiftPass`, el bloqueo sin turno es `ShiftRequired` y el estado del turno se comparte con `useCajaShift`.
+- Se borraron `TableDetailPage`, `OrderEditor`, `CheckoutPanel`, `CashierPage` y `ShiftPanel`.
+- Desviaciones: en la cola, los pedidos que no se pueden cobrar dicen "Revisar" (sin verde) en vez de "Cobrar";
+  Ventas del turno lee `payments` por `cash_shift_id` en lugar de `sales_history`, que solo filtra por fecha (un
+  turno puede cruzar la medianoche o compartir día con otro); tras cobrar, se vuelve a la cola con un botón, para
+  que no se pierda el vuelto. Sin turno abierto, Ventas del turno queda vacía.
+- Cambios aditivos en lo compartido: `Chips` acepta `wrap`, `OrderPrint` acepta `label`, `WorkspaceMain` acepta
+  `context` y `BoardOrder` tiene `bill_requested_at`. `requestBill`, `paymentError` y `settle_order` no cambiaron.
+
+**Para la fase 5 (desde la fase 4)**
+- El detalle de un pedido cobrado (con devoluciones) salió de `SalesPage` a
+  `features/sales/SaleDetailModal.tsx`; lo usan `/admin/ventas` y `/caja/ventas`. `RefundForm` usa `Button`. Caja
+  depende de ambos: si cambian, revisar `ShiftSales`.
+- `/caja/ventas` ya no es `SalesPage`: el historial por fechas queda solo en `/admin/ventas`.
+- "Cierres de caja": reutiliza `features/shifts/ShiftHistory` (recibe `cash_shift_state().history`, últimos 20),
+  `ShiftTotalsTable` y `MovementList`.
+- `MenuPage` queda solo en `/admin/carta`. `/caja/disponibilidad` usa `workspaces/caja/pages/Availability`, que
+  muestra `ModifiersPage` con `?tab=opciones` (también lo usa Salón): al integrarla en Administración, mantenerla
+  utilizable desde ambos. `ModifiersPage` conserva sus clases antiguas y el enlace "Volver al catálogo".
+- La alerta de pedidos o la actividad del admin pueden usar `bill_requested_at` si necesitan la espera de una
+  cuenta; `admin_day_summary` no cambió.
+
+**Fase 5 (2026-12-10, rama `feature/rediseno-fase-5-admin`)**
+- Sin migraciones ni cambios en la base. Todo sale de RPC y consultas que la RLS del admin ya permitía; los nombres de
+  quien anuló o devolvió se resuelven con `staff_directory` (`orders.cancelled_by` apunta a `auth.users`, no a `profiles`).
+- Pantallas en `src/workspaces/admin/pages/`: `Summary` (con `HourChart`), `Floor`, `Menu` (+ `Categories`), `Sales`,
+  `Settings`. Equipo sigue en `features/staff/StaffPage`. Se borraron `CatalogPage`, `TablesPage`, `MenuPage` y `Shortcuts`.
+- Pestañas por URL: `/admin/carta?tab=categorias|opciones` y `/admin/ventas?tab=cierres|anulaciones|devoluciones`
+  (sin `tab` es la primera). `/catalogo/opciones → /admin/carta?tab=opciones` sigue valiendo.
+- `ModifiersPage` acepta `embedded` (pestaña de Carta: sin título ni enlace de vuelta). Sin él conserva el título y el
+  enlace "← Volver a los productos" que usan Salón y Caja; su API no cambió.
+- Resumen: las alertas, "El local, ahora" y la actividad son del momento actual; con otra fecha, un aviso lo dice. Un
+  pedido vacío y viejo trae `EMPTY_ORDER` y `STALE_ORDER`: se muestra solo la primera (`visibleAlerts`). "Ver pedido" y
+  "Revisar mesa" abren `/salon/mesas/:id` (el admin cambia a Salón y ese queda como último espacio).
+- Ventas por hora: el tramo es 9 a 22 h y se amplía si hubo cobros fuera de él (`hourBars`).
+- Cierres de caja usa `ShiftHistory` con `cash_shift_state().history`: solo los últimos 20. Cobros, Anulaciones y
+  Devoluciones comparten un rango de fechas (hora de Chile; `chileRange` respeta el cambio de hora) y paginan de a 20.
+- Configuración: `saveTenant` lee la configuración justo antes, cambia solo `stale_order_hours` y exige exactamente una fila
+  actualizada. El destino de impresión de cada categoría se cambia ahí (guardado al elegir) y también en Carta › Categorías.
+- Cambios aditivos en lo compartido: primitivas `Field` (rótulo que envuelve al control) y `Notice` (`role=status` o
+  `alert`); `ReconcileTable` acepta `className` (por defecto el `mt-4` de antes); `CategoryForm` ahora edita **una**
+  categoría o crea una (antes era un selector dentro del diálogo); `StaffPage` lee `staff_directory` en vez de `profiles`.
+- Decisión que queda abierta: "última actividad" por empleado no se hizo (haría falta una consulta nueva en la base).
+
+**Para la fase 6 (desde la fase 5)**
+- Las pantallas de Administración ya usan solo primitivas y tokens. Siguen con clases sueltas (`text-white`, `rounded-xl
+  border border-border`…): `Home`, `Login`, `AcceptInvitation`, `Brand`, `ProtectedRoute` y `OrderPrint` (vista de impresión).
+- Revisar en Administración: el selector de fecha (`<input type="date">`) usa el estilo del navegador; los conmutadores de
+  disponibilidad de Carta son botones "Marcar agotado", no el interruptor de Caja; el cajón del menú entra bajo 1024 px.
+- Estados de pestaña, vacío y error ya salen de `Tabs`, `EmptyState` y `ErrorState`: un cambio ahí se propaga.
+
+**Para la fase 7 (desde la fase 5)**
+- Resumen y Salón de Administración se actualizan por sondeo (60 s y 20 s con `useResource`); Carta, Equipo, Ventas y
+  Configuración cargan al abrir y tras cada cambio. Realtime puede reemplazar el sondeo del Resumen y de `Floor`
+  (`open_orders_board` + `dining_tables`); lo demás no lo necesita.
+- Las alertas del Resumen salen de `admin_day_summary`, que no se suscribe: si se quieren avisos en pantalla, el aviso
+  debe volver a pedir el resumen.
+- Pruebas de punta a punta (D4): flujos de Administración que valdría cubrir: guardar Configuración (hay que ver que se
+  conserven las otras claves) y registrar una devolución y verla en Resumen y Ventas.
+
+**Fase 6 (2026-12-10, rama `feature/rediseno-fase-6-visual`)**
+- Sin migraciones ni cambios de rutas o permisos. La dirección visual no cambió; se completó y pulió. Se decidió y quedó
+  en `docs/DESIGN.md`: sin acento por espacio y sin modo oscuro (el modo oscuro opcional del plan no se hizo).
+- Páginas públicas rehechas con `PublicShell` / `PublicPanel` (`src/components/PublicShell.tsx`) y las primitivas: `Home` es
+  una portada simple (los tres espacios y el acceso), sin cifras ni clientes; `Login` y `AcceptInvitation` conservan su lógica
+  y sus mensajes de error. `ProtectedRoute` usa lo mismo en sus pantallas de espera y de error.
+- `Brand` ya no tiene la variante `inverse` (era del panel verde del Login). `OrderPrint` usa `Button`, `Field` y `Notice`;
+  su hoja `print.css` no cambió (negro sobre blanco a propósito).
+- Cambios aditivos en `components/ui`: primitiva `Switch` (usada en Caja › Agotados, Carta › Productos y Opciones y extras;
+  reemplaza los botones "Marcar agotado/a"), tono `warning` en `Notice`, y `placeholder:text-muted` en `fieldClass`.
+- Detalles: "1 devuelto" / "N devueltos" en el Resumen; selector de fecha con estilo propio (`index.css`); el error de la
+  actividad del Resumen usa `ErrorState`; se quitó `focus:outline-none` de los paneles de pestañas de Carta y Ventas.
+
+**Para la fase 7 (desde la fase 6)**
+- Si Realtime agrega avisos en pantalla, usar `Notice` (con `role`) o `PublicPanel`-style sin colores nuevos: los tokens ya
+  cubren éxito, error, aviso e información.
+- Para las pruebas de punta a punta: la disponibilidad se cambia con `role="switch"` y el nombre accesible
+  "<producto> disponible" (ya no hay botones "Marcar agotado"); el Login tiene los campos "Correo electrónico" y
+  "Contraseña" y el botón "Ingresar" (antes "Ingresar al panel →").
+- Pendiente menor: el selector de fecha muestra el formato del navegador (día-mes-año en Chile, pero depende del idioma
+  del equipo); si se quiere uno fijo habría que reemplazar el `input type="date"`.

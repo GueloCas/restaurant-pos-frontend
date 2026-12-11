@@ -19,6 +19,8 @@ export interface BoardOrder {
   /** Cuándo se agregó la línea pendiente más antigua; null si no hay pendientes. */
   oldest_pending_at: string | null;
   bill_requested: boolean;
+  /** Cuándo se pidió la cuenta; null sin cuenta pedida o si no quedó registro de la hora. */
+  bill_requested_at: string | null;
 }
 
 /** Fila de staff_directory(). Sin correos. */
@@ -192,3 +194,51 @@ export function dashboardError(error: unknown): string {
   if (code === '42501') return 'Tu cuenta no tiene acceso a esta información.';
   return 'No pudimos cargar la información. Comprueba tu conexión y vuelve a intentarlo.';
 }
+
+/** Barra del gráfico de ventas por hora. */
+export interface HourBar { hour: number; amount: number; count: number }
+const defaultFirstHour = 9;
+const defaultLastHour = 22;
+
+/**
+ * La base entrega solo las horas con cobros. El gráfico necesita todas las horas del tramo, sin saltos:
+ * desde las 9 (o la primera hora con cobros, si es antes) hasta las 22 (o la última, si es después).
+ */
+export function hourBars(rows: HourSales[]): HourBar[] {
+  const valid = rows.filter(row => Number.isInteger(row.hour) && row.hour >= 0 && row.hour <= 23);
+  const first = Math.min(defaultFirstHour, ...valid.map(row => row.hour));
+  const last = Math.max(defaultLastHour, ...valid.map(row => row.hour));
+  const byHour = new Map(valid.map(row => [row.hour, row]));
+  return Array.from({ length: last - first + 1 }, (_, index) => {
+    const hour = first + index;
+    const row = byHour.get(hour);
+    return { hour, amount: row?.amount ?? 0, count: row?.count ?? 0 };
+  });
+}
+
+export const hourLabel = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
+
+/** Un pedido vacío y antiguo llega como EMPTY_ORDER y STALE_ORDER: se muestra una sola vez, con la más específica. */
+export function visibleAlerts(alerts: DashboardAlert[]): DashboardAlert[] {
+  const empty = new Set(alerts.filter(alert => alert.type === 'EMPTY_ORDER' && alert.entity_id).map(alert => alert.entity_id));
+  return alerts.filter(alert => !(alert.type === 'STALE_ORDER' && alert.entity_id && empty.has(alert.entity_id)));
+}
+
+export interface AlertAction { label: string; to: string }
+
+/** Acción directa de una alerta. Los pedidos y las mesas se abren en Salón, donde se opera. */
+export function alertAction(alert: DashboardAlert): AlertAction | null {
+  const tableId = alert.params.table_id;
+  switch (alert.type) {
+    case 'STALE_ORDER':
+    case 'EMPTY_ORDER': return tableId ? { label: 'Ver pedido', to: `/salon/mesas/${tableId}` } : null;
+    case 'TABLE_MISMATCH': return tableId ? { label: 'Revisar mesa', to: `/salon/mesas/${tableId}` } : null;
+    case 'UNAVAILABLE_PRODUCTS': return { label: 'Ver carta', to: '/admin/carta' };
+    case 'SHIFT_DIFFERENCE': return { label: 'Ver cierre', to: '/admin/ventas?tab=cierres' };
+    case 'CANCELLATIONS_TODAY': return { label: 'Ver anulaciones', to: '/admin/ventas?tab=anulaciones' };
+    default: return null;
+  }
+}
+
+export const alertTone = { critical: 'danger', warning: 'warning', info: 'info' } as const;
+export const alertSeverityLabel = { critical: 'Urgente', warning: 'Atención', info: 'Aviso' } as const;

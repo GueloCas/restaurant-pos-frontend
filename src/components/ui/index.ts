@@ -5,6 +5,8 @@ export { StatTile } from './StatTile';
 export { PageHeader } from './PageHeader';
 export { LoadingState, ErrorState, EmptyState } from './States';
 export { Tabs, type TabItem } from './Tabs';
+export { Switch } from './Switch';
 export { Chips, type ChipItem } from './Chips';
+export { Field, Notice } from './Field';
 export { tabPanelProps } from './tabPanel';
 export { buttonClass, cardClass, fieldClass, figureClass, labelClass, toneClass, type ButtonVariant, type ButtonSize, type Tone } from './styles';

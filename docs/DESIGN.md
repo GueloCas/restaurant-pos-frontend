@@ -36,8 +36,8 @@ turno con diferencia, una fila que cambió. No sirve para decorar, para marcar l
 para el color de un espacio.
 
 Lo que cambia **queda en ámbar hasta que se abre** (no se apaga con un temporizador). La fila se mueve a su nueva
-posición sin desaparecer y reaparecer; con `prefers-reduced-motion`, solo cambia de color. En Salón ya funciona
-(`features/orders/seen.ts`); en Caja llega con la fase 4.
+posición sin desaparecer y reaparecer; con `prefers-reduced-motion`, solo cambia de color. Funciona en Salón y en
+Caja (`features/orders/seen.ts`).
 
 ### Verde
 
@@ -109,7 +109,11 @@ baja de 44 px).
   (solo cobrar). Tamaños `md` y `lg`.
 - `Badge`: marca cuadrada y texto en mayúsculas; tonos de la tabla de estados.
 - `Card`, `StatTile` (rótulo sobre cifra), `PageHeader`, `Tabs`, `LoadingState`, `ErrorState`, `EmptyState`.
-- `Chips`: filtro de una opción en una fila que se desliza (zonas, categorías, "Mías / Todas").
+- `Field` (rótulo sobre un control, con texto de ayuda) y `Notice` (`success`, `danger`, `info` o `warning`; confirmación, error o aviso de un formulario, con el `role` que corresponde).
+- `Switch`: interruptor con el estado escrito al lado. Es el único control de disponibilidad: productos en Caja y en
+  Carta, y opciones y extras (`offText="Agotada"`).
+- `Chips`: filtro de una opción en una fila que se desliza (zonas, categorías, "Mías / Todas"); con `wrap` salta de
+  línea (propina y medio de pago).
 - `Modal` (en `src/components`): con `sheet` es una hoja inferior para el celular.
 - Clases: `buttonClass`, `cardClass`, `fieldClass`, `labelClass`, `figureClass`, `toneClass`.
 
@@ -123,7 +127,19 @@ Foco visible: contorno de tinta de 3 px (global). Sobre un fondo de tinta, cambi
   apiladas **en el mismo orden**.
 - **Pase del turno:** franja `surface` a todo el ancho con segmentos separados por línea punteada de 2 px
   (`border-r-2 border-dotted border-border`); en cada uno, `labelClass` arriba y `figureClass text-figure` abajo.
-  Los botones del turno van al final. En Caja va bajo la cabecera (fase 4).
+  Los botones del turno van al final. En Caja va bajo la cabecera (`workspaces/caja/ShiftPass.tsx`); fijo arriba
+  desde 768 px, y en el celular los segmentos van en tres columnas con los botones debajo.
+- **Interruptor** (disponibilidad): `Switch`, `role="switch"` con el estado escrito al lado; encendido en tinta,
+  agotado en rojo. En Carta, el celular lo pasa a su propia línea sobre las acciones de la fila.
+- **Páginas públicas** (`Home`, `Login`, `AcceptInvitation` y la pantalla de acceso de `ProtectedRoute`): `PublicShell`
+  (marca arriba y panel centrado sobre `background`) y `PublicPanel` (cabecera de tablero: rótulo y línea de tinta de
+  2 px). Una sola columna, sin textos de marketing, cifras ni clientes inventados; la portada solo explica los tres
+  espacios y lleva a iniciar sesión.
+- **Selector de fecha** (`input type="date"`): `fieldClass` con ancho fijo y cifras tabulares; el icono del calendario
+  mide 44 px (`index.css`). El formato (día-mes-año) lo decide el idioma del navegador.
+- **Impresión** (`OrderPrint`): la vista previa usa `Button`, `Field` y `Notice`. El ticket de 80 mm
+  (`features/printing/print.css`) es la única hoja de estilos con `black` y `white` literales, a propósito: sale negro
+  sobre blanco, sin grises ni color, para que se lea en una térmica o en blanco y negro.
 
 ## Navegación
 
@@ -136,10 +152,29 @@ Foco visible: contorno de tinta de 3 px (global). Sobre un fondo de tinta, cambi
 La pestaña o ítem activo se marca con tinta (peso y línea), no con ámbar. No se usa una barra superior de tinta
 como navegación. Iconos: `lucide-react`.
 
-## Pendiente
+## Decisiones
 
-- Pantallas actuales: heredan color, tipografía y esquinas, pero conservan sus clases; se rehacen sobre las
-  primitivas en las fases 3 a 5 (Salón ya está, salvo Acompañamientos y extras y la vista de impresión).
-- Páginas públicas (`Home`, `Login`, `AcceptInvitation`): fase 6.
-- Sin decidir: modo oscuro para Salón (fase 6).
-- Decidido (2026-12-09): el selector de espacio no tiene color de acento; muestra solo el nombre.
+- **Sin color de acento por espacio** (2026-12-09): el selector de espacio muestra solo el nombre. El ámbar sigue siendo
+  "pide atención o cambió" y no se usa para distinguir espacios.
+- **Sin modo oscuro** (2026-12-10): solo tema claro (`color-scheme: light`). Si algún día se pide, empieza por Salón y se
+  hace con tokens: no hay colores sueltos que reemplazar.
+- **Estilo neutro**: sirve para cualquier restaurante. Lo costero, la marisquería o cualquier motivo de un tipo de
+  cocina va en un landing aparte, no en la app.
+- Administración (fase 5): las listas son filas de `h-row` dentro de un `Card` (`cardClass` con `overflow-hidden`), sin
+  cabecera de columnas; en el celular las acciones pasan a una segunda línea. El gráfico de ventas por hora son barras de
+  CSS en tinta, con las horas sin cobros como una línea gris. Ámbar solo en las alertas que piden atención; los avisos
+  informativos van en `info`.
+
+## Accesibilidad (revisada en la fase 6)
+
+- **Contraste:** texto y contornos de campos sobre `surface` o `background` cumplen AA; el texto secundario es `muted`
+  (también en los `placeholder`). Una tinta de estado siempre va sobre su `-soft` o sobre blanco, nunca sobre otro color.
+- **Foco:** contorno de tinta de 3 px, global. No se quita con `outline-none`; los paneles de pestañas (`tabIndex=0`)
+  también lo muestran al llegar con el teclado.
+- **Objetivos táctiles:** todo control mide al menos 44 px (`min-h-control`), salvo los enlaces dentro de una frase.
+- **Estados:** carga con `LoadingState` (`role="status"`), error con `ErrorState` (`role="alert"` y "Reintentar") y vacío
+  con `EmptyState`. Un bloque que falla dentro de una pantalla (por ejemplo la actividad del Resumen) usa `ErrorState`.
+- **Sin color como único dato:** cada estado lleva texto (insignias con marca y rótulo, interruptor con "Disponible" o
+  "Agotado").
+- **Colores:** no hay clases ni valores de color fuera de los tokens en `src/` (revisado con búsqueda de `text-white`,
+  paletas de Tailwind, hexadecimales y `rgb()`); la única excepción es el ticket impreso.

@@ -39,3 +39,23 @@ export async function closeShift(id: string, counted: number, expected: number, 
   if (error) throw error;
   if (data !== id) throw new Error('Invalid cash shift response');
 }
+
+export interface ShiftSale { id: string; order_id: string; amount: number; payment_method: string; status: string; created_at: string; table_number: string | null; zone: string | null }
+/** Cobros registrados en un turno, del más reciente al más antiguo, de a 20. */
+export async function fetchShiftSales(tenantId: string, shiftId: string, page: number, signal: AbortSignal): Promise<{ rows: ShiftSale[]; count: number }> {
+  const { data, count, error } = await supabase.from('payments').select('id, order_id, amount, payment_method, status, created_at', { count: 'exact' }).eq('tenant_id', tenantId).eq('cash_shift_id', shiftId).order('created_at', { ascending: false }).order('id', { ascending: false }).range(page * 20, page * 20 + 19).abortSignal(signal);
+  if (error) throw error;
+  const payments = data ?? [];
+  const orders = payments.length ? await supabase.from('orders').select('id, table_id').eq('tenant_id', tenantId).in('id', payments.map(payment => payment.order_id)).abortSignal(signal) : { data: [], error: null };
+  if (orders.error) throw orders.error;
+  const tables = orders.data?.length ? await supabase.from('dining_tables').select('id, table_number, zone').eq('tenant_id', tenantId).in('id', orders.data.map(order => order.table_id)).abortSignal(signal) : { data: [], error: null };
+  if (tables.error) throw tables.error;
+  return {
+    count: count ?? 0,
+    rows: payments.map(payment => {
+      const tableId = orders.data?.find(order => order.id === payment.order_id)?.table_id;
+      const table = tables.data?.find(item => item.id === tableId);
+      return { ...payment, created_at: payment.created_at ?? '', table_number: table?.table_number ?? null, zone: table?.zone ?? null };
+    }),
+  };
+}

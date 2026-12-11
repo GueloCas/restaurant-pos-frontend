@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 const source = readFileSync(new URL('../src/features/tables/model.ts', import.meta.url), 'utf8');
 const { outputText } = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } });
-const { validTableFields, tableError, tableState } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
+const { validTableFields, tableError, tableState, tableMismatch } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
 test('table identifiers and zones require bounded nonempty names', () => {
   assert.equal(validTableFields('  T1  ', 'Terraza'), true);
   assert.equal(validTableFields('x'.repeat(20), 'x'.repeat(60)), true);
@@ -20,4 +20,12 @@ test('table status labels handle unexpected values safely', () => {
   assert.equal(tableState('AVAILABLE').label, 'Disponible');
   assert.equal(tableState('BILL_REQUESTED').label, 'Cuenta solicitada');
   assert.equal(tableState('UNKNOWN').label, 'Estado no reconocido');
+});
+test('a table disagrees with its orders when it is free with an open order, or busy without one', () => {
+  assert.equal(tableMismatch('AVAILABLE', false), false);
+  assert.equal(tableMismatch('OCCUPIED', true), false);
+  assert.equal(tableMismatch('BILL_REQUESTED', true), false);
+  assert.equal(tableMismatch('AVAILABLE', true), true);
+  assert.equal(tableMismatch('OCCUPIED', false), true);
+  assert.equal(tableMismatch('BILL_REQUESTED', false), true);
 });

@@ -1,3 +1,4 @@
+/* Ticket de 80 mm: negro sobre blanco, sin grises ni colores de la app, para que salga legible en una térmica o en blanco y negro. */
 #order-print-root { display: none; }
 .order-receipt { box-sizing: border-box; width: 72mm; margin: 0 auto; padding: 3mm; background: white; color: black; font: 12px/1.4 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
 .order-receipt header { text-align: center; }

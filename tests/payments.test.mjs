@@ -22,3 +22,36 @@ test('unknown errors do not reveal database messages or promise an unconfirmed p
   assert.match(message, /No pudimos confirmar/);
   assert.equal(paymentError(null), message);
 });
+
+const { chargeBlocker, waitStart, tipAmount, paymentTotals, suggestedTip } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
+
+test('orders with unsent or no products cannot be charged', () => {
+  const lines = (items_pending, items_sent, items_served) => ({ items_pending, items_sent, items_served });
+  assert.equal(chargeBlocker(lines(0, 0, 0), 0), 'empty');
+  assert.equal(chargeBlocker(lines(1, 2, 0), 5000), 'pending');
+  assert.equal(chargeBlocker(lines(1, 0, 0), 5000), 'pending');
+  assert.equal(chargeBlocker(lines(0, 1, 0), 0), 'empty');
+  assert.equal(chargeBlocker(lines(0, 0, 2), 5000), null);
+});
+test('the wait starts when the bill was requested, falling back to the order opening', () => {
+  const order = { bill_requested: true, bill_requested_at: '2026-12-09T20:00:00Z', created_at: '2026-12-09T19:00:00Z' };
+  assert.deepEqual(waitStart(order), { from: order.bill_requested_at, sinceBill: true });
+  assert.deepEqual(waitStart({ ...order, bill_requested_at: null }), { from: order.created_at, sinceBill: false });
+  assert.deepEqual(waitStart({ ...order, bill_requested: false }), { from: order.created_at, sinceBill: false });
+});
+test('tip options: none, ten percent rounded to pesos and a free whole amount', () => {
+  assert.equal(suggestedTip(12345), 1235);
+  assert.equal(tipAmount('none', '999', 10000), 0);
+  assert.equal(tipAmount('ten', '', 12900), 1290);
+  assert.equal(tipAmount('custom', '1500', 10000), 1500);
+  for (const value of ['', '  ', '-1', '10.5', 'abc']) assert.equal(tipAmount('custom', value, 10000), null);
+});
+test('cash needs enough money and returns the change; other methods only need a balance', () => {
+  const base = { subtotal: 12900, tip: 0, paid: 0, cash: true, received: '20000' };
+  assert.deepEqual(paymentTotals(base), { balance: 12900, received: 20000, change: 7100, ready: true });
+  assert.equal(paymentTotals({ ...base, received: '12000' }).ready, false);
+  assert.equal(paymentTotals({ ...base, received: '' }).ready, false);
+  assert.deepEqual(paymentTotals({ ...base, cash: false, tip: 1290 }), { balance: 14190, received: null, change: null, ready: true });
+  assert.equal(paymentTotals({ ...base, paid: 12900 }).ready, false);
+  assert.equal(paymentTotals({ ...base, tip: null }).balance, null);
+});
