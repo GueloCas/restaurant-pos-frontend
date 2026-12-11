@@ -39,4 +39,4 @@ export const labelClass = 'text-label uppercase text-muted';
 export const figureClass = 'font-num font-bold tabular-nums';
 
 export const cardClass = 'rounded-2xl border border-border bg-surface';
-export const fieldClass = 'min-h-control w-full rounded-lg border border-field bg-surface px-3 py-2 text-base focus:border-foreground disabled:opacity-60';
+export const fieldClass = 'min-h-control w-full rounded-lg border border-field bg-surface px-3 py-2 text-base placeholder:text-muted focus:border-foreground disabled:opacity-60';

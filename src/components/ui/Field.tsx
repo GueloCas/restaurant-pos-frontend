@@ -10,7 +10,7 @@ export function Field({ label, hint, children, className = '' }: { label: ReactN
 }
 
 /** Mensajes de un formulario: confirmación (role=status) o error (role=alert). */
-export function Notice({ tone, children, className = '' }: { tone: 'success' | 'danger' | 'info'; children: ReactNode; className?: string }) {
-  const tones = { success: 'bg-success-soft text-success', danger: 'bg-danger-soft text-danger', info: 'bg-info-soft text-info' } as const;
+export function Notice({ tone, children, className = '' }: { tone: 'success' | 'danger' | 'info' | 'warning'; children: ReactNode; className?: string }) {
+  const tones = { success: 'bg-success-soft text-success', danger: 'bg-danger-soft text-danger', info: 'bg-info-soft text-info', warning: 'bg-warning-soft text-warning' } as const;
   return <p role={tone === 'danger' ? 'alert' : 'status'} className={`m-0 rounded-lg p-3 text-sm ${tones[tone]} ${className}`.trim()}>{children}</p>;
 }

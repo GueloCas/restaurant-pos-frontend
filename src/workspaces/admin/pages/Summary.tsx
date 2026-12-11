@@ -26,7 +26,7 @@ export function Summary() {
   const data = summary.data;
   const header = <PageHeader title="Resumen" description={`${name ? `Hola, ${name}. ` : ''}${past ? `Ventas del ${dayText(day)}.` : `Hoy es ${longDate.format(new Date())}.`}`}
     actions={<div className="flex flex-wrap items-end gap-2">
-      <Field label="Día de las ventas"><input type="date" value={day} max={today} onChange={event => { const value = event.target.value; if (value) setPicked(value >= today ? null : value); }} className={fieldClass} /></Field>
+      <Field label="Día de las ventas"><input type="date" value={day} max={today} onChange={event => { const value = event.target.value; if (value) setPicked(value >= today ? null : value); }} className={`${fieldClass} w-48 tabular-nums`} /></Field>
       {past && <Button onClick={() => setPicked(null)}>Volver a hoy</Button>}
     </div>} />;
 
@@ -49,7 +49,7 @@ export function Summary() {
         <h2 id="sales-title" className={`m-0 mb-2 ${labelClass}`}>Ventas · {past ? dayText(day) : 'hoy'}</h2>
         <div className="grid grid-cols-2 gap-stack lg:grid-cols-5">
           <StatTile label="Cobrado" value={money.format(sales.collected)} hint="Con propinas" />
-          <StatTile label="Cobros" value={sales.completed_count} hint={sales.count > sales.completed_count ? `${sales.count - sales.completed_count} devueltos` : undefined} />
+          <StatTile label="Cobros" value={sales.completed_count} hint={sales.count > sales.completed_count ? `${sales.count - sales.completed_count} ${sales.count - sales.completed_count === 1 ? 'devuelto' : 'devueltos'}` : undefined} />
           <StatTile label="Ticket promedio" value={sales.average_ticket === null ? '—' : money.format(sales.average_ticket)} />
           <StatTile label="Propinas" value={money.format(sales.tips)} />
           <StatTile label="Devuelto" value={money.format(sales.refunded)} />
@@ -82,7 +82,7 @@ export function Summary() {
 
       <Card aria-labelledby="activity-title">
         <h2 id="activity-title" className="m-0 mb-3 text-lg">Actividad reciente</h2>
-        {activity.error && !activity.data ? <Notice tone="danger">No pudimos cargar la actividad. <button type="button" onClick={activity.reload} className="cursor-pointer font-semibold underline">Reintentar</button></Notice>
+        {activity.error && !activity.data ? <ErrorState title="No pudimos cargar la actividad" message="Revisa tu conexión e inténtalo de nuevo." onRetry={activity.reload} />
           : !activity.data ? <p role="status" className="m-0 text-sm text-muted">Cargando actividad…</p>
             : !activity.data.length ? <EmptyState title="Todavía no hay actividad" />
               : <ul className="m-0 flex list-none flex-col p-0">{activity.data.map(event => <ActivityRow key={event.id} event={event} />)}</ul>}

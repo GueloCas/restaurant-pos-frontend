@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Badge, Button, cardClass, Chips, EmptyState, ErrorState, Field, figureClass, fieldClass, LoadingState, Notice, PageHeader, Tabs, tabPanelProps } from '../../../components/ui';
+import { Button, cardClass, Chips, EmptyState, ErrorState, Field, figureClass, fieldClass, LoadingState, Notice, PageHeader, Switch, Tabs, tabPanelProps } from '../../../components/ui';
 import { useAuth } from '../../../context/auth-context';
 import { catalogError } from '../../../features/catalog/model';
 import { changeProductAvailability, fetchCatalog, type Catalog, type Product } from '../../../features/catalog/service';
@@ -31,7 +31,7 @@ export function Menu() {
   return <>
     <PageHeader title="Carta" description={data ? `${data.products.length} ${data.products.length === 1 ? 'producto' : 'productos'} en ${data.categories.length} ${data.categories.length === 1 ? 'categoría' : 'categorías'}` : 'Productos, categorías y opciones.'} />
     <Tabs id={id} label="Secciones de la carta" items={[...tabs]} value={tab} onChange={choose} />
-    <div {...tabPanelProps(id, tab)} className="focus:outline-none">
+    <div {...tabPanelProps(id, tab)}>
       {tab === 'opciones' ? <ModifiersPage embedded />
         : catalog.error ? <ErrorState message="No pudimos cargar la carta. Revisa tu conexión e inténtalo nuevamente." onRetry={catalog.reload} />
           : !data || !tenantId ? <LoadingState>Cargando la carta…</LoadingState>
@@ -85,11 +85,10 @@ function Products({ tenantId, catalog, reload, loading }: { tenantId: string; ca
               <p className="m-0 text-sm text-muted">{categoryName(product.category_id)}</p>
             </div>
             <span className={`${figureClass} sm:min-w-24 sm:text-right text-lg`}>{money.format(product.price)}</span>
-            <span className="sm:min-w-28"><Badge tone={product.is_available === true ? 'neutral' : 'danger'}>{product.is_available === true ? 'Disponible' : 'Agotado'}</Badge></span>
+            <Switch checked={product.is_available === true} label={`${product.name} disponible`} busy={toggling === product.id} disabled={toggling !== null || loading} onChange={() => void toggle(product)} />
             <div className="flex flex-wrap gap-2">
               <Button disabled={toggling !== null || loading} onClick={() => { setNotice(''); setEditor({ kind: 'product', product }); }} aria-label={`Editar ${product.name}`}>Editar</Button>
               <Button disabled={toggling !== null || loading} onClick={() => { setNotice(''); setEditor({ kind: 'groups', product }); }} aria-label={`Opciones de ${product.name}`}>Opciones</Button>
-              <Button className="sm:min-w-44" disabled={toggling !== null || loading} onClick={() => void toggle(product)} aria-label={`${product.is_available === true ? 'Marcar agotado' : 'Marcar disponible'}: ${product.name}`}>{toggling === product.id ? 'Guardando…' : product.is_available === true ? 'Marcar agotado' : 'Marcar disponible'}</Button>
             </div>
           </li>)}</ul>
         </>}
