@@ -13,9 +13,15 @@ asignada. Si cambias algo que afecta a otra fase, anótalo en "Notas entre fases
 
 ## Comandos
 
-- `npm run dev` · `npm run lint` · `npm test` · `npm run build` (incluye `tsc -b`).
+- `npm run dev` · `npm run lint` · `npm test` · `npm run build` (incluye `tsc -b`, también de `e2e/`).
+- `npm run test:e2e`: pruebas de punta a punta con Playwright (`e2e/`). Necesita la base local iniciada (`npm run db:start`); la primera
+  vez en un equipo, `npx playwright install chromium`. Cada archivo reinicia la base local (`supabase db reset`, ~25 s), así que
+  tarda unos minutos y **borra los datos locales**. `npm test` no las recoge.
 - Antes de terminar una tarea: `npm run lint && npm test && npm run build` en verde.
   Si tocaste SQL: también `npm run db:reset && npm run db:test` (requiere Docker y `npm run db:start`).
+  Si tocaste pantallas, rutas, permisos o RPC de un flujo cubierto por `e2e/`: también `npm run test:e2e`.
+- El CI de GitHub (`.github/workflows/ci.yml`) corre lo mismo en cada PR y en cada push a `develop` y `main`: un trabajo con
+  `npm ci`, lint, `npm test` y build, y otro con Supabase local, `db:test` y `test:e2e`. No usa secretos ni producción.
 - Base local: `npm run db:start` · `db:stop` · `db:reset` · `db:status` · `db:test`. `npm run dev` usa la base
   local (`.env.development.local`); `npm run dev:prod`, la de producción (`.env`).
 
@@ -37,6 +43,18 @@ asignada. Si cambias algo que afecta a otra fase, anótalo en "Notas entre fases
 - Accesibilidad: `role="status"` para estados y avisos, `role="alert"` para errores, `Modal` sobre `<dialog>`.
 - RPC que devuelven `jsonb`: validar con `jsonObject()` de `src/lib/rpc.ts` antes de convertir al tipo de
   dominio. Argumentos que la función SQL acepta como `null`: `nullableArg()`.
+
+## Pruebas de punta a punta (`e2e/`)
+
+- Se niegan a correr si `E2E_SUPABASE_URL` (por defecto `http://127.0.0.1:54321`) no es `127.0.0.1` o `localhost`
+  (`e2e/support/env.ts`, con prueba en `tests/e2e-guard.test.mjs`) y cortan cualquier petición a un Supabase de la nube.
+  Nunca las apuntes a producción: reinician la base.
+- Cada archivo `*.spec.ts` llama a `freshDatabase()` y parte de la base recién reiniciada con `supabase/seed.sql`; no depende de
+  otros archivos. Dentro de un archivo, un flujo largo puede ir en serie (`test.describe.configure({ mode: 'serial' })`).
+- El estado previo se arma con RPC (`e2e/support/api.ts`, con las cuentas del seed); la pantalla se usa para lo que se prueba.
+- Elementos por rol y nombre accesible (`getByRole`, `getByLabel`) y esperas por condición (`expect(...)`), nunca `waitForTimeout`.
+  Los importes se comparan con `pesos()` de `e2e/support/ui.ts`. No cambies una prueba solo para que pase: si falla, revisa si la
+  app tiene un error.
 
 ## Base de datos (Supabase, proyecto `restaurant-pos`)
 
