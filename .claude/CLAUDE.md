@@ -33,6 +33,11 @@ asignada. Si cambias algo que afecta a otra fase, anótalo en "Notas entre fases
   transpilando el `.ts` con `typescript` (ver cualquier test existente).
 - Cargas de datos: `useResource(key, (signal, key) => fetch...(key, signal), { refreshMs? })` de
   `src/lib/useResource.ts`. Las pantallas antiguas usan `useEffect` + `AbortController`; se migran al tocarlas.
+- Tiempo real (fase 7B): `useResource(key, load, { refreshMs, live: true })` se actualiza en silencio cuando llega una señal de
+  Realtime (`src/lib/live.ts`, alimentada por `RealtimeProvider`, un canal por sesión) y el sondeo queda de respaldo. El evento es solo una
+  señal: nunca armes una pantalla con sus datos. Una pantalla nueva que dependa de pedidos o mesas pasa `live: true`; los avisos
+  (`features/orders/notices.ts`) salen de comparar dos lecturas del tablero. Una acción que dispare un aviso en otros equipos anota
+  antes `markOwnAction(kind, orderId)`, para que su propio equipo no se avise.
 - Acciones: candado con `useRef` contra doble clic, `disabled` mientras corre y texto "…ando".
 - Errores de la base: traducirlos a mensajes en español en `model.ts`; nunca mostrar el texto crudo.
 - Formatos: `money`, `dateTime`, `dayMonthTime`, `time`, `longDate`, `elapsed` de `src/lib/format.ts`

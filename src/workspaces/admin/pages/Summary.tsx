@@ -20,8 +20,8 @@ export function Summary() {
   const [picked, setPicked] = useState<string | null>(null);
   const day = picked ?? today;
   const past = day !== today;
-  const summary = useResource(tenantId && `${tenantId}|${picked ?? ''}`, signal => fetchDaySummary(picked, signal), { refreshMs });
-  const activity = useResource(tenantId, signal => fetchRecentActivity(15, signal), { refreshMs });
+  const summary = useResource(tenantId && `${tenantId}|${picked ?? ''}`, signal => fetchDaySummary(picked, signal), { refreshMs, live: true });
+  const activity = useResource(tenantId, signal => fetchRecentActivity(15, signal), { refreshMs, live: true });
   const name = profile?.full_name.trim();
   const data = summary.data;
   const header = <PageHeader title="Resumen" description={`${name ? `Hola, ${name}. ` : ''}${past ? `Ventas del ${dayText(day)}.` : `Hoy es ${longDate.format(new Date())}.`}`}

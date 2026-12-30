@@ -22,7 +22,7 @@ export function Floor() {
   const floor = useResource(profile?.tenant_id ?? null, async (signal, tenantId) => {
     const [tables, board] = await Promise.all([fetchTables(tenantId, signal), fetchOpenOrdersBoard(signal)]);
     return { tables, board };
-  }, { refreshMs: 20_000 });
+  }, { refreshMs: 20_000, live: true });
   const changed = useChangedOrders(user?.id, floor.data?.board);
   const [zone, setZone] = useState('');
   const [selected, setSelected] = useState<DiningTable | null>(null);

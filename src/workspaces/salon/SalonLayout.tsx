@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Brand } from '../../components/Brand';
+import { NoticeStack } from '../../components/NoticeStack';
 import { useAuth } from '../../context/auth-context';
+import { useBoardNotices } from '../../features/orders/useBoardNotices';
 import { navFor } from '../../lib/workspaces';
 import { AccountMenu } from '../AccountMenu';
 import { ModeBadge } from '../ModeBadge';
@@ -13,6 +15,7 @@ import { SalonDockContext } from './dock';
 export function SalonLayout() {
   const { profile } = useAuth();
   useRememberWorkspace('salon');
+  const { notices, dismiss } = useBoardNotices('salon');
   const [dock, setDock] = useState<HTMLElement | null>(null);
   return <div data-space="salon" className="flex min-h-svh flex-col">
     <SkipLink />
@@ -24,6 +27,7 @@ export function SalonLayout() {
     </header>
     <SalonDockContext.Provider value={dock}><WorkspaceMain /></SalonDockContext.Provider>
     <div className="sticky bottom-0 z-20 border-t border-border bg-surface print:hidden">
+      <NoticeStack notices={notices} space="salon" onDismiss={dismiss} />
       <div ref={setDock} />
       <div className="mx-auto max-w-lg"><NavList items={profile ? navFor('salon', profile.role) : []} variant="bottom" /></div>
     </div>

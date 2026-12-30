@@ -54,7 +54,26 @@ export async function settleCash(client: SupabaseClient, orderId: string) {
 }
 
 /** Anula los pedidos abiertos (los dos de ejemplo del seed), como lo haría quien tiene permiso para anular. */
-export async function cancelOpenOrders(client: SupabaseClient) {
+export async function cancelOpenOrders(client: SupabaseClient, except: string[] = []) {
   const open = await must(client.from('orders').select('id').eq('status', 'OPEN'), 'leer los pedidos abiertos');
-  for (const order of open) await must(client.from('orders').update({ status: 'CANCELLED', cancellation_reason: 'Limpieza de la prueba' }).eq('id', order.id).select('id').single(), 'anular un pedido');
+  for (const order of open.filter(order => !except.includes(order.id))) await must(client.from('orders').update({ status: 'CANCELLED', cancellation_reason: 'Limpieza de la prueba' }).eq('id', order.id).select('id').single(), 'anular un pedido');
+}
+
+/** Realtime comprueba con RLS, al entregar un INSERT, que la fila siga ahí: si se borra al instante, el evento se pierde. */
+const letRealtimeDeliver = () => new Promise(resolve => setTimeout(resolve, 700));
+
+/** Agrega un producto pendiente y lo quita (un DELETE de `order_items`), como cuando alguien se arrepiente antes de enviar. */
+export async function addAndRemovePendingItem(client: SupabaseClient, orderId: string, product: string) {
+  const found = await must(client.from('products').select('id').eq('name', product).single(), `buscar ${product}`);
+  const itemId = randomUUID();
+  await must(client.rpc('add_order_item', { p_order_id: orderId, p_product_id: found.id, p_quantity: 1, p_notes: '', p_modifier_ids: [], p_item_id: itemId }), `agregar ${product}`);
+  await letRealtimeDeliver();
+  await must(client.from('order_items').delete().eq('id', itemId).select('id').single(), 'quitar el producto pendiente');
+}
+
+/** Crea una mesa y la borra (un DELETE de `dining_tables`), como lo haría el administrador. */
+export async function createAndDeleteTable(client: SupabaseClient, tenantId: string, number: string) {
+  const table = await must(client.from('dining_tables').insert({ tenant_id: tenantId, table_number: number, zone: 'Prueba' }).select('id').single(), 'crear la mesa');
+  await letRealtimeDeliver();
+  await must(client.from('dining_tables').delete().eq('id', table.id).select('id').single(), 'borrar la mesa');
 }

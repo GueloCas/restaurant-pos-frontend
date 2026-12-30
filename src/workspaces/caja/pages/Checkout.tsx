@@ -27,7 +27,7 @@ function OrderCheckout({ orderId }: { orderId: string }) {
   const { profile, user } = useAuth();
   const shift = useCajaShift();
   const tenantId = profile?.tenant_id;
-  const checkout = useResource(tenantId ? `${tenantId}:${orderId}` : null, signal => fetchCheckout(tenantId!, orderId, signal), { refreshMs: 15_000 });
+  const checkout = useResource(tenantId ? `${tenantId}:${orderId}` : null, signal => fetchCheckout(tenantId!, orderId, signal), { refreshMs: 15_000, live: true });
   const [receipt, setReceipt] = useState<{ payment: Settlement; method: PaymentMethod; table: string } | null>(null);
   const [cancelled, setCancelled] = useState('');
   const data = checkout.data;

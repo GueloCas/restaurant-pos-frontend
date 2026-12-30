@@ -1,7 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Brand } from '../../components/Brand';
+import { NoticeStack } from '../../components/NoticeStack';
 import { useAuth } from '../../context/auth-context';
+import { useBoardNotices } from '../../features/orders/useBoardNotices';
 import { fetchShifts, type ShiftState } from '../../features/shifts/service';
+import { chime } from '../../lib/appChime';
 import { useResource } from '../../lib/useResource';
 import { navFor } from '../../lib/workspaces';
 import { AccountMenu } from '../AccountMenu';
@@ -16,6 +19,9 @@ import { ShiftPass } from './ShiftPass';
 export function CajaLayout() {
   const { profile } = useAuth();
   useRememberWorkspace('caja');
+  const { notices, dismiss } = useBoardNotices('caja');
+  // Si el sonido está activado, comprueba al abrir Caja que el navegador lo deje sonar (si no, la cola lo avisa).
+  useEffect(() => { chime.sync(); }, []);
   const items = profile ? navFor('caja', profile.role) : [];
   const resource = useResource(profile?.tenant_id ?? null, signal => fetchShifts(signal), { refreshMs: 15_000 });
   // Si una recarga falla, la barra y las pantallas conservan el último estado conocido.
@@ -47,7 +53,10 @@ export function CajaLayout() {
         </div>
         <WorkspaceMain context={movements} />
       </CajaShiftContext>
-      <div className="sticky bottom-0 z-20 border-t border-border bg-surface md:hidden print:hidden"><NavList items={items} variant="bottom" /></div>
+      <div className="sticky bottom-0 z-20 print:hidden">
+        <NoticeStack notices={notices} space="caja" onDismiss={dismiss} />
+        <div className="border-t border-border bg-surface md:hidden"><NavList items={items} variant="bottom" /></div>
+      </div>
     </div>
   </div>;
 }
