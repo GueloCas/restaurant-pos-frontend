@@ -11,6 +11,13 @@ test('money formats whole Chilean pesos without decimals', () => {
   assert.match(money.format(0), /^\$\s?0$/);
   assert.match(money.format(1490.6), /^\$\s?1\.491$/);
 });
+test('a negative amount puts the sign before the currency symbol', () => {
+  assert.match(money.format(-1000), /^-\$\s?1\.000$/);
+  assert.match(money.format(-1490.6), /^-\$\s?1\.491$/);
+  assert.match(money.format(-0.4), /^\$\s?0$/);
+  assert.match(money.format(-0), /^\$\s?0$/);
+  assert.match(money.format(-1234567), /^-\$\s?1\.234\.567$/);
+});
 test('dates use Chile time regardless of the device time zone', () => {
   // 2026-12-08 21:05 UTC = 18:05 in Santiago (summer time, UTC-3).
   const instant = new Date('2026-12-08T21:05:00Z');

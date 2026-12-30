@@ -112,6 +112,7 @@ baja de 44 px).
 - `Field` (rótulo sobre un control, con texto de ayuda) y `Notice` (`success`, `danger`, `info` o `warning`; confirmación, error o aviso de un formulario, con el `role` que corresponde).
 - `Switch`: interruptor con el estado escrito al lado. Es el único control de disponibilidad: productos en Caja y en
   Carta, y opciones y extras (`offText="Agotada"`).
+- `NoticeStack` (en `src/components`): avisos en pantalla de Caja y Salón (ver "Avisos en pantalla").
 - `Chips`: filtro de una opción en una fila que se desliza (zonas, categorías, "Mías / Todas"); con `wrap` salta de
   línea (propina y medio de pago).
 - `Modal` (en `src/components`): con `sheet` es una hoja inferior para el celular.
@@ -129,6 +130,23 @@ Foco visible: contorno de tinta de 3 px (global). Sobre un fondo de tinta, cambi
   (`border-r-2 border-dotted border-border`); en cada uno, `labelClass` arriba y `figureClass text-figure` abajo.
   Los botones del turno van al final. En Caja va bajo la cabecera (`workspaces/caja/ShiftPass.tsx`); fijo arriba
   desde 768 px, y en el celular los segmentos van en tres columnas con los botones debajo.
+- **Avisos en pantalla** (fase 7B, `components/NoticeStack.tsx`): los emiten Caja ("La mesa 4 pidió la cuenta") y Salón ("Pedido de
+  la mesa 2 enviado", solo para quien atiende la mesa). No son un toast flotante: viven en la franja pegada al borde inferior
+  (`sticky bottom-0`, la misma de la barra de navegación y de la bandeja de pendientes de Salón), encima de ella, en el flujo de la
+  página. Por eso nunca tapan la navegación ni la bandeja, y al llegar al final de la página tampoco tapan nada de la pantalla
+  (verificado en 375 y 1280 px); a mitad de la página ocupan el lugar de la barra y se puede seguir desplazando.
+  - Aspecto: fila de `rounded-2xl` con borde y `p-2`; cuenta pedida en ámbar (`border-attention bg-warning-soft text-warning`, es
+    "pide atención"), pedido enviado en `info-soft`. Texto en una frase corta con negrita, la acción a la derecha (Caja: `Cobrar` en
+    `go`, lleva a `/caja/cobro/:orderId`; Salón: `Ver mesa`) y una `X` de 44 px ("Cerrar aviso").
+  - Contenedor `role="status"` con nombre "Avisos", siempre en el DOM, para que el lector de pantalla anuncie lo que entra.
+  - Desde `md`: hasta 3 avisos apilados, de 24 rem de ancho, a la derecha. En el celular: solo el más nuevo, con la línea "N avisos
+    anteriores" encima; al cerrarlo aparece el siguiente.
+  - Desaparecen solos a los 12 s o con la `X`. No se animan (sin movimiento). Un cambio avisa una sola vez, aunque se cierre.
+  - La primera carga no avisa, y el equipo que hizo la acción no recibe su propio aviso.
+- **Sonido de Caja** (fase 7B): `Switch` "Sonido de avisos" (Activado / Apagado) sobre la Cola de cobros, con la línea "Sonido cuando
+  piden una cuenta". Viene apagado y se recuerda en el equipo. Si el navegador lo bloquea hasta que la persona toque la pantalla,
+  aparece un `Notice warning` bajo el interruptor: "El navegador bloqueó el sonido. Toca la pantalla en cualquier parte para activarlo."
+  El tono son dos notas cortas (880 y 1175 Hz, menos de medio segundo) hechas con Web Audio; no hay archivos de audio.
 - **Interruptor** (disponibilidad): `Switch`, `role="switch"` con el estado escrito al lado; encendido en tinta,
   agotado en rojo. En Carta, el celular lo pasa a su propia línea sobre las acciones de la fila.
 - **Páginas públicas** (`Home`, `Login`, `AcceptInvitation` y la pantalla de acceso de `ProtectedRoute`): `PublicShell`

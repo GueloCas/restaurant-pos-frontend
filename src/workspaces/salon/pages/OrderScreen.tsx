@@ -13,6 +13,7 @@ import { useOrderActions } from '../../../features/orders/components/useOrderAct
 import { DispatchHistory } from '../../../features/orders/DispatchHistory';
 import { canEditOrder, isUuid, lineViews, orderError, pendingLines } from '../../../features/orders/model';
 import { useMarkOrderSeen } from '../../../features/orders/seen';
+import { markOwnAction } from '../../../features/orders/notices';
 import { fetchOpenOrdersBoard, fetchOrderEditor, openTableOrder } from '../../../features/orders/service';
 import { paymentError } from '../../../features/payments/model';
 import { requestBill } from '../../../features/payments/service';
@@ -40,7 +41,7 @@ function TableOrder({ tableId }: { tableId: string }) {
   const tenantId = profile?.tenant_id;
   const location = useLocation();
   const back = (location.state as { from?: string } | null)?.from === '/salon' ? '/salon' : '/salon/mesas';
-  const screen = useResource(tenantId && isUuid(tableId) ? `${tenantId}:${tableId}` : null, signal => fetchScreen(tenantId!, tableId, signal), { refreshMs: 20_000 });
+  const screen = useResource(tenantId && isUuid(tableId) ? `${tenantId}:${tableId}` : null, signal => fetchScreen(tenantId!, tableId, signal), { refreshMs: 20_000, live: true });
   const [notice, setNotice] = useState('');
   const [openError, setOpenError] = useState('');
   const [opening, setOpening] = useState(false);
@@ -136,8 +137,9 @@ function ActiveOrderView({ tenantId, table, order, row, editor, refreshing, noti
   const askForBill = async () => {
     if (billBusy.current) return;
     billBusy.current = true; setBilling(true); setBillError(''); onNotice(''); actions.clearError();
+    const undo = markOwnAction('bill', order.id);
     try { await requestBill(order.id); onDone('Cuenta solicitada. Caja ya puede cobrar.'); }
-    catch (failure) { setBillError(paymentError(failure)); }
+    catch (failure) { undo(); setBillError(paymentError(failure)); }
     finally { billBusy.current = false; setBilling(false); }
   };
 

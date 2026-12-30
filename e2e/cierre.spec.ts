@@ -51,8 +51,10 @@ test('el cajero cierra el turno con un faltante y el admin lo ve en Cierres de c
   await closing.getByRole('button', { name: /^Ver cierre/ }).click();
   const detail = admin.getByRole('dialog', { name: 'Cierre de caja' });
   await expect(detail.getByText('Efectivo esperado', { exact: true }).locator('..')).toContainText(pesos(17000));
-  // La app muestra el faltante como importe negativo.
-  await expect(detail.getByText('Diferencia', { exact: true }).locator('..')).toContainText(/-1\.000/);
+  // La app muestra el faltante como importe negativo, con el signo delante del símbolo: -$1.000 (no $-1.000).
+  const difference = detail.getByText('Diferencia', { exact: true }).locator('..');
+  await expect(difference).toContainText(/-\$\s?1\.000/);
+  await expect(difference).not.toContainText(/\$\s?-/);
   await expect(detail).toContainText('Faltó un billete de mil');
   await context.close();
 });

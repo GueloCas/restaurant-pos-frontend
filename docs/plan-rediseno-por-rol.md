@@ -3,8 +3,8 @@
 > Documento de contexto compartido. Cada sesión de desarrollo debe leerlo completo antes de empezar
 > y trabajar **solo** en la fase que se le asignó. Si una decisión cambia, se actualiza aquí.
 >
-> Última actualización: 2026-12-10 · Estado: **fases 0 a 6 hechas**; la migración de la 4 falta aplicarla en
-> producción (ver §9, "Estado")
+> Última actualización: 2026-12-11 · Estado: **fases 0 a 7B hechas**; faltan por aplicar en producción las migraciones de
+> la fase 4 y de la 7B (ver §9, "Estado" y las notas de la fase 7B)
 >
 > **Regla del repo:** no se crean archivos `.md` en la raíz. La documentación va en `docs/` (versionada) y las
 > instrucciones para Claude en `.claude/CLAUDE.md`.
@@ -722,7 +722,7 @@ Las fases 0, 1 y 2 van en serie.
 | 5 · Admin | Hecha; sin cambios en la base | `feature/rediseno-fase-5-admin` | Lint, 77 tests y build en verde. Probado en local con admin en 375, 768 y 1280 px (sin scroll horizontal): Resumen igual a Ventas el mismo día con una devolución de por medio, pedido vacío de 47 min como alerta que lleva a la mesa en Salón, guardado de Configuración conservando otras claves, y mesero y cajero devueltos a su espacio desde todas las rutas de `/admin` |
 | 6 · Diseño visual | Hecha; sin cambios en la base | `feature/rediseno-fase-6-visual` | Lint, 77 tests y build en verde. Probado en local con admin y cajero en 375, 768 y 1280 px (sin scroll horizontal ni controles bajo 44 px en las rutas de Salón, Caja y Administración, más Home, Login y AcceptInvitation); guardado de Configuración, Carta (producto e interruptor) y Equipo; vista previa de impresión; error de Login. Sin clases de color fuera de los tokens (salvo el ticket impreso) |
 | 7A · Calidad (CI, e2e, dependencias) | Hecha; sin cambios en la base | `feature/rediseno-fase-7a-calidad` | `npm audit` en 0 (15 vulnerabilidades corregidas con `npm audit fix`, sin `--force`). Playwright en `e2e/`: 27 pruebas en 5 archivos, verdes dos veces seguidas en local; `npm run test:e2e`. CI en `.github/workflows/ci.yml`. Lint, 80 tests y build en verde. Falta que el usuario proteja `main` y `develop` (ver notas) |
-| 7B · Tiempo real y avisos | Pendiente | | Después de la 7A (ya fusionada) |
+| 7B · Tiempo real y avisos | Hecha; migración sin aplicar en producción | `feature/rediseno-fase-7b-tiempo-real` | Lint, 104 tests, build y 22/22 pruebas SQL en verde; `npm run test:e2e`: 35 pruebas (8 nuevas en `e2e/tiempo-real.spec.ts`), verdes dos veces seguidas. Probado en local en 375 y 1280 px: los avisos van en la franja inferior y no tapan botones al llegar al final de la página. Un canal por sesión (se cierra al salir y no se duplica al cambiar de espacio). Falta el CI del PR y aplicar las migraciones en producción (ver notas) |
 
 ### Notas entre fases
 
@@ -1052,6 +1052,68 @@ _(Cada sesión agrega aquí los cambios que afectan a otras fases.)_
   "Revisar mesa N" si no se puede cobrar); avisos de la app salen con `role="status"` (`Notice`) y los errores con `role="alert"`.
 - Observación sin corregir: el faltante de caja se muestra como `$-1.000` en el detalle del cierre (así lo entrega `Intl` con es-CL en
   Chromium). Es solo de presentación; si se cambia, ajustar `e2e/cierre.spec.ts` (busca `-1.000`).
+
+**Fase 7B (2026-12-11, rama `feature/rediseno-fase-7b-tiempo-real`)**
+- Migración `20261211010000_realtime_orders_tables` (con prueba `test_realtime_orders_tables.sql` y reversión): agrega `order_items` y
+  `dining_tables` a `supabase_realtime` (`orders` y `print_jobs` ya estaban). No toca ninguna política. **No está aplicada en producción**,
+  igual que `20261209010000_order_bill_requested_at` (fase 4); ver "Aplicar en producción" más abajo.
+- Piezas: `src/lib/coalesce.ts` (agrupa ráfagas: 300 ms de calma, máximo 1,5 s), `src/lib/live.ts` (bus de señales `change` y `resync`),
+  `src/context/RealtimeProvider.tsx` (un canal por sesión, cerrado al salir) y `useResource(..., { live: true })`. El evento nunca trae
+  datos para la pantalla: solo dispara la misma consulta de siempre, en silencio (sin `loading`, sin borrar lo que hay).
+  Usan `live`: Mis mesas, Salón (Salón y Administración), Pedido, Cola de cobros, Cobro y Resumen (más su actividad).
+- Respaldo: el sondeo de cada pantalla no cambió (15 a 60 s). Se recarga de inmediato (`resync`) al reconectar el canal, al volver la red
+  (`online`) y al volver a la pestaña (`visibilitychange`); esto vale para toda pantalla con `refreshMs` o `live`.
+- Avisos: `features/orders/notices.ts` (funciones puras: `boardNotices`, `createOwnActions`, `createNoticeList`) y el vigía
+  `useBoardNotices(space)`, montado en `CajaLayout` y `SalonLayout`. Lee el tablero por su cuenta (una segunda lectura de
+  `open_orders_board` junto a la de la pantalla; las ráfagas se agrupan) y compara con la lectura anterior. La primera carga no avisa;
+  un cambio avisa una sola vez (id por cambio); y el equipo que hizo la acción no se avisa: `markOwnAction('sent' | 'bill', orderId)` se
+  anota **antes** de llamar a la base (`useOrderActions.send`, `OrderScreen.askForBill`), porque la señal puede llegar antes que la
+  respuesta; la marca vale una vez y caduca a los 30 s. "Pedido enviado" = suben las líneas enviadas más servidas de un pedido de una mesa
+  que atiende quien mira (`waiter_id`). Presentación en `docs/DESIGN.md` ("Avisos en pantalla").
+- Sonido: `lib/chime.ts` (fábrica con dependencias inyectadas, probada) y `lib/appChime.ts` (instancia del navegador). Solo suena en
+  Caja, para avisos de cuenta pedida. Apagado por defecto; el interruptor está en la Cola de cobros; se recuerda en `localStorage`
+  (`pos:caja-sound`, por equipo). Si el navegador lo bloquea, la Cola lo dice y el primer toque en la pantalla lo desbloquea.
+- Desviaciones y observaciones:
+  - Dos lecturas del tablero en Caja y Salón (la del vigía y la de la pantalla): se aceptó para no cambiar las pantallas de las fases 3 y 4.
+    Si pesa, el siguiente paso es un contexto de tablero compartido por espacio.
+  - En el modo de respaldo (sin Realtime) el aviso aparece hasta 15 s después (sondeo del vigía), con otra fase que la de la pantalla.
+  - `money.format` dejó de ser un `Intl.NumberFormat` (ahora es un objeto con `format`) para poner el signo delante del símbolo: faltante de
+    caja `-$1.000` (antes `$-1.000`). Nadie usaba otro método de `Intl.NumberFormat`.
+  - Un DELETE en el propio restaurante no es señal (ver abajo); el cambio de totales que trae un producto pendiente quitado sí lo es.
+
+**Qué recibe cada rol y cada restaurante por Realtime (fase 7B)**
+Comprobado con un script contra la base local (clientes de Piloto y del otro restaurante, con y sin filtro) y en `e2e/tiempo-real.spec.ts`.
+- Publicadas: `orders`, `order_items`, `dining_tables` y `print_jobs` (esta última desde el esquema base; la app no se suscribe a ella). Ningún otro dato
+  (perfiles, pagos, auditoría, catálogo, turnos) viaja por Realtime. La prueba SQL falla si aparece otra tabla o si una de las tres pasa a
+  `REPLICA IDENTITY FULL`.
+- **INSERT y UPDATE:** Realtime evalúa la RLS de quien escucha (rol `authenticated` con su JWT). Cada quien recibe solo lo que ya podría leer con
+  `select`: admin y cajero, todo su restaurante; el mesero, `orders` solo en estado `OPEN` (`orders_read`), sus `order_items` (`items_read` exige poder
+  ver el pedido) y todas las mesas (`staff_read`). Otro restaurante no recibe nada (probado con `admin@otro.test`). Una consecuencia: cuando un pedido sale de
+  `OPEN` (cobrado o anulado) el mesero no recibe ese UPDATE de `orders`, pero sí el de la mesa que queda disponible, y el sondeo cubre el resto. Las
+  tablas no tienen permisos por columna, así que la fila completa que viaja no revela nada que el rol no pudiera leer; igual la app la descarta.
+- **DELETE:** Realtime no les aplica RLS (no hay fila que evaluar) y, con `REPLICA IDENTITY DEFAULT`, el mensaje trae solo la clave primaria
+  (`{"id": …}`). Sin filtro, **cualquier usuario autenticado, de cualquier restaurante, recibe los DELETE de `order_items` y `dining_tables` de todos**, solo
+  con ese UUID (en `orders` no hay DELETE: no tiene permiso para `authenticated`). Se comprobó que `RealtimeProvider` filtra por `tenant_id=eq.<restaurante>` y que, con ese
+  filtro, el servicio no entrega ningún DELETE (ni de otros restaurantes ni del propio), así que la app no recibe UUID ajenos. Un cliente hostil sin
+  filtro vería UUID sueltos de líneas y mesas borradas, sin restaurante, nombre ni dato alguno, y sin poder leerlos (la RLS los oculta): se
+  considera aceptable. Lo que **no** se debe hacer nunca: `REPLICA IDENTITY FULL` en estas tablas (el DELETE llevaría la fila completa a otros restaurantes).
+- Quitar un producto pendiente (DELETE de `order_items`) llega igual como señal, porque el trigger `recalculate_order` actualiza `orders`. Borrar una mesa
+  (admin) no tiene evento acompañante: las demás pantallas lo ven por el sondeo (hasta 20 s).
+- Los canales de `postgres_changes` no usan Realtime Authorization (solo `broadcast` y `presence` privados); el nombre del canal
+  (`pos:<restaurante>:<n>`) es elegido por el cliente y no da acceso a nada: manda la RLS de cada suscripción.
+
+**Aplicar en producción (pendiente; solo con confirmación del usuario)**
+Orden: primero `20261209010000_order_bill_requested_at` (fase 4), después `20261211010000_realtime_orders_tables` (fase 7B), y recién entonces publicar el
+frontend (la 7B depende de `bill_requested_at`; sin la publicación, las pantallas siguen por sondeo).
+```
+npx supabase migration list --linked          # deben salir pendientes solo esas dos
+npx supabase db push --linked --dry-run       # revisar el orden
+npx supabase db push --linked                 # las aplica en orden
+```
+Después: advisors de seguridad de Supabase; en el panel, `Database › Publications › supabase_realtime` debe listar `orders`, `order_items`,
+`dining_tables` y `print_jobs`; regenerar `src/lib/database.types.ts` (`npx supabase gen types typescript --linked`; hoy tiene a mano los dos campos de
+`bill_requested_at`) y probar con dos sesiones (pedir una cuenta en Salón y ver el aviso en Caja). Reversión, en orden inverso, ejecutando los
+archivos de `supabase/rollbacks/` (`20261211010000_…` y luego `20261209010000_…`) en el editor SQL del proyecto. Cuota: es un canal por sesión.
 
 **Qué debe configurar el usuario en GitHub (fase 7A, paso 4)**
 - En el repositorio, Settings › Branches (o Rules › Rulesets), una regla para `main` y otra para `develop`:

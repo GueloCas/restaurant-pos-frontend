@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import type { Product } from '../../catalog/service';
+import { markOwnAction } from '../notices';
 import { orderError, type LineView, type OrderAction } from '../model';
 import { addOrderItem, changeQuantity, markItemServed, removePendingItem, sendOrderItems, type OrderLine } from '../service';
 import type { ItemChoice } from './ModifierSheet';
@@ -48,7 +49,11 @@ export function useOrderActions(tenantId: string, orderId: string, lines: OrderL
       const fingerprint = JSON.stringify(sorted);
       const requestId = sendAttempt.current?.fingerprint === fingerprint ? sendAttempt.current.id : crypto.randomUUID();
       sendAttempt.current = { fingerprint, id: requestId };
-      return perform('send', () => sendOrderItems(orderId, requestId, sorted), 'Pedido enviado a cocina/barra.');
+      return perform('send', async () => {
+        // La señal en vivo puede llegar antes que la respuesta: se anota antes, para que este equipo no se avise a sí mismo.
+        const undo = markOwnAction('sent', orderId);
+        try { await sendOrderItems(orderId, requestId, sorted); } catch (failure) { undo(); throw failure; }
+      }, 'Pedido enviado a cocina/barra.');
     },
   };
 }

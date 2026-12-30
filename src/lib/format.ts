@@ -1,7 +1,15 @@
 // Formatos compartidos: pesos chilenos y horas de Chile, sin importar la zona horaria del equipo.
 export const timeZone = 'America/Santiago';
 
-export const money = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
+const pesos = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
+/** $14.900 · un importe negativo lleva el signo delante del símbolo: -$1.000 (Intl lo entrega como "$-1.000"). */
+export const money = {
+  format(amount: number): string {
+    const text = pesos.format(Math.abs(amount));
+    // Un importe que redondea a $0 no lleva signo.
+    return amount < 0 && /[1-9]/.test(text) ? `-${text}` : text;
+  },
+};
 /** 08-12-26, 18:05 */
 export const dateTime = new Intl.DateTimeFormat('es-CL', { dateStyle: 'short', timeStyle: 'short', timeZone });
 /** 08-12 18:05 */

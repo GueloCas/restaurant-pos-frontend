@@ -1,4 +1,4 @@
-import { test as base, expect, type Browser, type Page } from '@playwright/test';
+import { test as base, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { accounts, seedPassword, type Account } from './env.ts';
 import { resetDatabase } from './db.ts';
 
@@ -34,11 +34,13 @@ export async function signIn(page: Page, account: Account) {
 }
 
 /** Una persona más en otro contexto del navegador (otra sesión, otro viewport). */
-export async function openAs(browser: Browser, account: Account, viewport?: { width: number; height: number }) {
-  const context = await browser.newContext({ viewport });
+export async function openAs(browser: Browser, account: Account, viewport?: { width: number; height: number }, setup?: (page: Page, context: BrowserContext) => void | Promise<void>) {
+  const context = await browser.newContext({ viewport, locale: 'es-CL', timezoneId: 'America/Santiago' });
   const blocked: string[] = [];
   await context.route(remote, route => { blocked.push(route.request().url()); return route.abort(); });
   const page = await context.newPage();
+  // `setup` corre antes de ingresar: sirve para observar o cortar el canal de Realtime desde el primer momento.
+  await setup?.(page, context);
   await signIn(page, account);
   return { page, context, blocked };
 }

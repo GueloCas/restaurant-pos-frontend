@@ -1,11 +1,13 @@
 import { Link } from 'react-router-dom';
-import { Badge, buttonClass, EmptyState, ErrorState, figureClass, labelClass, LoadingState, PageHeader } from '../../../components/ui';
+import { Badge, buttonClass, Notice, Switch, EmptyState, ErrorState, figureClass, labelClass, LoadingState, PageHeader } from '../../../components/ui';
 import { useAuth } from '../../../context/auth-context';
 import type { BoardOrder } from '../../../features/dashboard/model';
 import { useChangedOrders } from '../../../features/orders/seen';
 import { fetchOpenOrdersBoard } from '../../../features/orders/service';
 import { chargeBlocker, chargeBlockerLabels, waitStart } from '../../../features/payments/model';
 import { elapsed, money, time } from '../../../lib/format';
+import { chime } from '../../../lib/appChime';
+import { useChime } from '../../../lib/useChime';
 import { useResource } from '../../../lib/useResource';
 
 const columns = 'grid grid-cols-[4.5rem_1fr_auto] items-center gap-x-3 gap-y-2 px-pad lg:grid-cols-[4.5rem_1fr_8rem_11rem_8rem_7rem]';
@@ -13,7 +15,7 @@ const wait = (from: string) => elapsed(from).replace(/^hace /, '');
 
 export function Queue() {
   const { profile, user } = useAuth();
-  const board = useResource(profile?.tenant_id ?? null, signal => fetchOpenOrdersBoard(signal), { refreshMs: 15_000 });
+  const board = useResource(profile?.tenant_id ?? null, signal => fetchOpenOrdersBoard(signal), { refreshMs: 15_000, live: true });
   const changed = useChangedOrders(user?.id, board.data ?? undefined);
   const orders = board.data ?? [];
   // La base ya entrega primero las cuentas pedidas, por tiempo de espera; después, por antigüedad.
@@ -25,6 +27,7 @@ export function Queue() {
 
   return <>
     <PageHeader title="Cola de cobros" description={board.data ? `${waiting} ${waiting === 1 ? 'cuenta pedida' : 'cuentas pedidas'} · ${orders.length} ${orders.length === 1 ? 'pedido abierto' : 'pedidos abiertos'}` : undefined} />
+    <SoundSwitch />
     {board.error ? <ErrorState message="No pudimos cargar los pedidos. Revisa tu conexión." onRetry={board.reload} />
       : !board.data ? <LoadingState>Cargando la cola…</LoadingState>
         : !orders.length ? <EmptyState title="No hay cuentas por cobrar" description="Los pedidos abiertos aparecerán aquí." />
@@ -37,6 +40,16 @@ export function Queue() {
             ] : [])}</ul>
           </div>}
   </>;
+}
+
+/** Sonido de aviso: viene apagado y se activa aquí; se recuerda en este equipo. */
+function SoundSwitch() {
+  const { enabled, blocked } = useChime();
+  return <div className="mb-stack flex flex-wrap items-center gap-x-4 gap-y-2">
+    <span className="text-sm text-muted">Sonido cuando piden una cuenta</span>
+    <Switch checked={enabled} label="Sonido de avisos" onText="Activado" offText="Apagado" onChange={() => { if (enabled) chime.disable(); else void chime.enable(); }} />
+    {enabled && blocked && <Notice tone="warning" className="basis-full">El navegador bloqueó el sonido. Toca la pantalla en cualquier parte para activarlo.</Notice>}
+  </div>;
 }
 
 function QueueRow({ order, changed }: { order: BoardOrder; changed: boolean }) {

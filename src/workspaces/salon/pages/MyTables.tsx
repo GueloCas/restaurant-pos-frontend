@@ -15,7 +15,7 @@ const openTable = '/salon/mesas?estado=libres';
 export function MyTables() {
   const { profile, user } = useAuth();
   const [params, setParams] = useSearchParams();
-  const board = useResource(profile?.tenant_id ?? null, signal => fetchOpenOrdersBoard(signal), { refreshMs: 20_000 });
+  const board = useResource(profile?.tenant_id ?? null, signal => fetchOpenOrdersBoard(signal), { refreshMs: 20_000, live: true });
   const changed = useChangedOrders(user?.id, board.data ?? undefined);
   const supervisor = hasPermission(profile?.role, 'editOtherOrders');
   const all = supervisor && params.get('ver') === 'todas';
