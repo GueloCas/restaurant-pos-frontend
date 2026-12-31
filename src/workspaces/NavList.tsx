@@ -27,7 +27,8 @@ const styles = {
   },
 } as const;
 
-export function NavList({ items, variant, onNavigate }: { items: NavItem[]; variant: keyof typeof styles; onNavigate?: () => void }) {
+/** `counts` pone un contador sobre el ítem de esa ruta (solo si es mayor que 0). */
+export function NavList({ items, variant, counts, onNavigate }: { items: NavItem[]; variant: keyof typeof styles; counts?: Record<string, number>; onNavigate?: () => void }) {
   const { pathname } = useLocation();
   const path = pathname.replace(/\/+$/, '');
   const within = (base: string) => path === base || path.startsWith(`${base}/`);
@@ -36,10 +37,12 @@ export function NavList({ items, variant, onNavigate }: { items: NavItem[]; vari
     <ul className={`m-0 list-none p-0 ${style.list}`}>{items.map(item => {
       const active = (item.end ? path === item.path : within(item.path)) || (item.also !== undefined && within(item.also));
       const Icon = navIcons[item.path];
+      const count = counts?.[item.path] ?? 0;
       return <li key={item.path}>
         <Link to={item.path} onClick={onNavigate} aria-current={active ? 'page' : undefined} className={`flex items-center ${style.item} ${active ? style.active : style.idle}`}>
           {Icon && <Icon aria-hidden="true" className="size-5 shrink-0" strokeWidth={active ? 2.5 : 2} />}
           <span>{item.label}</span>
+          {count > 0 && <span className="rounded-full bg-attention px-2 text-xs font-bold text-foreground">{count}<span className="sr-only"> pendientes</span></span>}
         </Link>
       </li>;
     })}</ul>

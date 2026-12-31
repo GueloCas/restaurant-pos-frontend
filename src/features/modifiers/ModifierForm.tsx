@@ -4,11 +4,12 @@ import { Button, Field, fieldClass, Notice } from '../../components/ui';
 import { validCatalogName, validCatalogPrice } from '../catalog/model';
 import { saveGroup, saveOption, type Group, type Option } from './service';
 import { modifierError, validSelectionLimits } from './model';
+import { newId } from '../../lib/id';
 
 export type ModifierEditor = { kind: 'group'; group?: Group } | { kind: 'option'; group: Group; option?: Option };
 export function ModifierForm({ tenantId, editor, onClose, onSaved }: { tenantId: string; editor: ModifierEditor; onClose: () => void; onSaved: () => void }) {
   const previous = editor.kind === 'group' ? editor.group : editor.option;
-  const [id] = useState(() => previous?.id ?? crypto.randomUUID());
+  const [id] = useState(() => previous?.id ?? newId());
   const [name, setName] = useState(previous?.name ?? '');
   const [min, setMin] = useState(String(editor.kind === 'group' ? editor.group?.min_selections ?? 0 : 0));
   const [max, setMax] = useState(String(editor.kind === 'group' ? editor.group?.max_selections ?? 1 : 1));

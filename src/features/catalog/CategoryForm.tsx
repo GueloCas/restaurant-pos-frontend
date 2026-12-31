@@ -3,10 +3,11 @@ import { Modal } from '../../components/Modal';
 import { Button, Field, fieldClass, Notice } from '../../components/ui';
 import { saveCategory, type Category, type CategoryInput } from './service';
 import { catalogError, validCatalogName, validCategoryOrder } from './model';
+import { newId } from '../../lib/id';
 
 /** Crea una categoría o edita la que se le pasa. `nextOrder` es el orden sugerido para una nueva. */
 export function CategoryForm({ tenantId, category, nextOrder = 0, onClose, onSaved }: { tenantId: string; category?: Category; nextOrder?: number; onClose: () => void; onSaved: () => void }) {
-  const [id] = useState(() => category?.id ?? crypto.randomUUID());
+  const [id] = useState(() => category?.id ?? newId());
   const [name, setName] = useState(category?.name ?? '');
   const [destination, setDestination] = useState<CategoryInput['print_destination']>(category?.print_destination === 'BAR' ? 'BAR' : 'KITCHEN');
   const [order, setOrder] = useState(String(category?.sort_order ?? nextOrder));

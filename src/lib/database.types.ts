@@ -998,6 +998,7 @@ export type Database = {
           zone: string
         }[]
       }
+      mark_print_job_printed: { Args: { p_job_id: string }; Returns: undefined }
       open_table_order: { Args: { p_table_id: string }; Returns: string }
       order_print_data: { Args: { p_order_id: string }; Returns: Json }
       recent_activity: {

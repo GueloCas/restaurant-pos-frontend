@@ -4,6 +4,7 @@ import { markOwnAction } from '../notices';
 import { orderError, type LineView, type OrderAction } from '../model';
 import { addOrderItem, changeQuantity, markItemServed, removePendingItem, sendOrderItems, type OrderLine } from '../service';
 import type { ItemChoice } from './ModifierSheet';
+import { newId } from '../../../lib/id';
 
 /**
  * Acciones sobre un pedido abierto, con un solo candado contra doble clic.
@@ -33,7 +34,7 @@ export function useOrderActions(tenantId: string, orderId: string, lines: OrderL
       const previous = addAttempt.current;
       // Si el intento anterior ya aparece en el pedido, este es un producto nuevo.
       const reuse = previous?.fingerprint === fingerprint && !lines.some(line => line.id === previous.id);
-      const itemId = reuse ? previous.id : crypto.randomUUID();
+      const itemId = reuse ? previous.id : newId();
       addAttempt.current = { fingerprint, id: itemId };
       return perform('add', async () => {
         await addOrderItem({ orderId, productId: product.id, itemId, ...choice });
@@ -47,7 +48,7 @@ export function useOrderActions(tenantId: string, orderId: string, lines: OrderL
       if (!ids.length) return Promise.resolve(false);
       const sorted = [...ids].sort();
       const fingerprint = JSON.stringify(sorted);
-      const requestId = sendAttempt.current?.fingerprint === fingerprint ? sendAttempt.current.id : crypto.randomUUID();
+      const requestId = sendAttempt.current?.fingerprint === fingerprint ? sendAttempt.current.id : newId();
       sendAttempt.current = { fingerprint, id: requestId };
       return perform('send', async () => {
         // La señal en vivo puede llegar antes que la respuesta: se anota antes, para que este equipo no se avise a sí mismo.

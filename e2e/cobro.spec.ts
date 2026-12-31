@@ -30,6 +30,12 @@ test('sin turno abierto no se puede llegar a confirmar el pago, y abrirlo habili
 test('cobra en efectivo con vuelto y el pedido sale de la cola', async ({ page }) => {
   await signIn(page, 'cajero');
   await page.goto('/caja');
+  // La cuenta se puede imprimir desde la cola, sin entrar al cobro.
+  await page.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Cobrar mesa 3' }) }).last().getByRole('button', { name: 'Imprimir cuenta' }).click();
+  const preview = page.getByRole('dialog', { name: 'Imprimir pedido' });
+  await expect(preview.getByRole('button', { name: 'Imprimir / Guardar como PDF' })).toBeEnabled();
+  await preview.getByRole('button', { name: 'Cerrar ventana' }).click();
+  await expect(preview).toBeHidden();
   await page.getByRole('link', { name: 'Cobrar mesa 3' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Cobrar mesa 3' })).toBeVisible();
 

@@ -3,9 +3,10 @@ import { Modal } from '../../components/Modal';
 import { Button, Field, fieldClass, Notice } from '../../components/ui';
 import { saveProduct, type Category, type Product } from './service';
 import { catalogError, validCatalogName, validCatalogPrice } from './model';
+import { newId } from '../../lib/id';
 
 export function ProductForm({ tenantId, categories, product, onClose, onSaved }: { tenantId: string; categories: Category[]; product?: Product; onClose: () => void; onSaved: () => void }) {
-  const [id] = useState(() => product?.id ?? crypto.randomUUID());
+  const [id] = useState(() => product?.id ?? newId());
   const [name, setName] = useState(product?.name ?? '');
   const [categoryId, setCategoryId] = useState(product?.category_id ?? categories[0]?.id ?? '');
   const [price, setPrice] = useState(product ? String(product.price) : '');

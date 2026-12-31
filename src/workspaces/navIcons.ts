@@ -1,4 +1,4 @@
-import { Ban, BookOpen, ChartColumn, Clock, LayoutDashboard, LayoutGrid, Receipt, Settings, Users, Utensils, type LucideIcon } from 'lucide-react';
+import { Ban, BookOpen, ChartColumn, Clock, LayoutDashboard, LayoutGrid, Printer, Receipt, Settings, Users, Utensils, type LucideIcon } from 'lucide-react';
 
 export const navIcons: Record<string, LucideIcon> = {
   '/admin': LayoutDashboard,
@@ -11,6 +11,7 @@ export const navIcons: Record<string, LucideIcon> = {
   '/salon/mesas': LayoutGrid,
   '/salon/carta': BookOpen,
   '/caja': Receipt,
+  '/caja/comandas': Printer,
   '/caja/turno': Clock,
   '/caja/ventas': ChartColumn,
   '/caja/disponibilidad': Ban,

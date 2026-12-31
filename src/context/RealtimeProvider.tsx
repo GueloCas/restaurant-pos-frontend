@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from './auth-context';
 
 /** Tablas cuyo cambio mueve los tableros. Lo que llega por ellas es solo una señal para volver a leer. */
-const tables = ['orders', 'order_items', 'dining_tables'] as const;
+const tables = ['orders', 'order_items', 'dining_tables', 'print_jobs'] as const;
 let channelCount = 0;
 
 /**

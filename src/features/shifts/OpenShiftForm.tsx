@@ -3,6 +3,7 @@ import { Button, fieldClass } from '../../components/ui';
 import { validPesos } from '../payments/model';
 import { shiftError } from './model';
 import { openShift } from './service';
+import { newId } from '../../lib/id';
 
 export function OpenShiftForm({ onOpened }: { onOpened: () => void }) {
   const [cash, setCash] = useState('');
@@ -16,7 +17,7 @@ export function OpenShiftForm({ onOpened }: { onOpened: () => void }) {
     event.preventDefault();
     if (lock.current || !valid) return;
     lock.current = true; setBusy(true); setError('');
-    if (attempt.current?.cash !== amount) attempt.current = { id: crypto.randomUUID(), cash: amount };
+    if (attempt.current?.cash !== amount) attempt.current = { id: newId(), cash: amount };
     try { await openShift(attempt.current.id, amount); onOpened(); }
     catch (failure) { setError(shiftError(failure)); onOpened(); }
     finally { lock.current = false; setBusy(false); }

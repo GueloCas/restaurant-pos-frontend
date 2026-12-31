@@ -130,6 +130,9 @@ Foco visible: contorno de tinta de 3 px (global). Sobre un fondo de tinta, cambi
   (`border-r-2 border-dotted border-border`); en cada uno, `labelClass` arriba y `figureClass text-figure` abajo.
   Los botones del turno van al final. En Caja va bajo la cabecera (`workspaces/caja/ShiftPass.tsx`); fijo arriba
   desde 768 px, y en el celular los segmentos van en tres columnas con los botones debajo.
+- **Comandas** (Caja, `/caja/comandas`): una tarjeta por envío y destino, con solo lo enviado esa vez; la más antigua
+  primero. El menú lleva un contador ámbar con las que faltan. Caja además avisa "Se abrió la mesa 4" y "Mesa 4: comanda
+  por imprimir" (con `Imprimir`), y el sonido opcional suena también con las comandas.
 - **Avisos en pantalla** (fase 7B, `components/NoticeStack.tsx`): los emiten Caja ("La mesa 4 pidió la cuenta") y Salón ("Pedido de
   la mesa 2 enviado", solo para quien atiende la mesa). No son un toast flotante: viven en la franja pegada al borde inferior
   (`sticky bottom-0`, la misma de la barra de navegación y de la bandeja de pendientes de Salón), encima de ella, en el flujo de la

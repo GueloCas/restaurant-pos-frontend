@@ -3,6 +3,7 @@ import { Button, Chips, fieldClass, figureClass, labelClass } from '../../compon
 import { money } from '../../lib/format';
 import { paymentError, paymentTotals, suggestedTip, tipAmount, type TipMode } from './model';
 import { methods, settleOrder, type PaymentMethod, type Settlement } from './service';
+import { newId } from '../../lib/id';
 
 interface Props {
   orderId: string;
@@ -36,7 +37,7 @@ export function PaymentForm({ orderId, subtotal, currentTip, paid, onSettled, on
     const input = { orderId, method, tip, cashReceived: totals.received, expectedSubtotal: subtotal, expectedPaid: paid };
     // Reintentar los mismos datos usa el mismo paymentId, así que la base no duplica el pago.
     const fingerprint = JSON.stringify(input);
-    if (attempt.current?.fingerprint !== fingerprint) attempt.current = { fingerprint, id: crypto.randomUUID() };
+    if (attempt.current?.fingerprint !== fingerprint) attempt.current = { fingerprint, id: newId() };
     try { onSettled(await settleOrder({ ...input, paymentId: attempt.current.id }), method); }
     catch (failure) {
       setError(paymentError(failure));
