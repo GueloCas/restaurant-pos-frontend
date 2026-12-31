@@ -51,6 +51,15 @@ Cada archivo de `e2e/` reinicia la base local desde las migraciones y `supabase/
 datos locales** y la suite tarda unos tres minutos. Se niegan a correr si la URL de Supabase no es `127.0.0.1` o `localhost`.
 Si una prueba falla, el reporte queda en `playwright-report/` (`npx playwright show-report`).
 
+## App instalable (PWA)
+
+La app se puede instalar en el celular, la tablet o el computador desde el navegador, siempre que se sirva por **HTTPS** (o desde
+`localhost`). Por la IP de la red local, sin HTTPS, no hay service worker (en iPhone igual se puede agregar a la pantalla de inicio). El hosting debe devolver `index.html` en todas las rutas. Para probarla en
+tu equipo: `npm run build` y `npm run preview` (con `npm run dev` no hay service worker).
+
+El service worker (`vite.config.ts`) guarda solo la app y las fuentes, nunca datos de Supabase: sin conexión abre, pero no permite
+tomar pedidos ni cobrar. Cuando hay una versión nueva se avisa y la persona decide cuándo actualizar.
+
 ## Integración continua
 
 `.github/workflows/ci.yml` corre en cada pull request y en cada push a `develop` y `main`: un trabajo con `npm ci`, lint,

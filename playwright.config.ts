@@ -20,6 +20,8 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${appPort}`,
     locale: 'es-CL',
     timezoneId: 'America/Santiago',
+    // El service worker dejaría peticiones fuera del alcance de las rutas de prueba; solo `pwa.spec.ts` lo activa.
+    serviceWorkers: 'block',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },

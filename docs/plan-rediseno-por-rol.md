@@ -654,7 +654,7 @@ local; el CI pasa en el PR y falla si se rompe una prueba.
 - No llegan eventos de otro restaurante (probado con `admin@otro.test`).
 - Actualizar una pantalla no borra lo que el usuario está escribiendo ni cierra un diálogo abierto.
 
-**Para después de la fase 7 (sin decidir):** publicar la app en internet y PWA para Salón.
+**Para después de la fase 7 (sin decidir):** publicar la app en internet. La PWA ya está (ver "Notas entre fases").
 
 ---
 
@@ -1132,3 +1132,10 @@ archivos de `supabase/rollbacks/` (`20261211010000_…` y luego `20261209010000_
 - `RealtimeProvider` escucha también `print_jobs`.
 - Avisos de Caja: mesa abierta, comanda por imprimir y cuenta pedida (`features/orders/notices.ts`); la cuenta no se descarta por avisos nuevos.
 - **Aplicar en producción** (con confirmación): `20261230010000_mark_print_job_printed`, después de las dos pendientes y antes de publicar el frontend.
+
+**PWA (después de la fase 7)**
+- `vite-plugin-pwa`: manifest, iconos en `public/` y service worker que guarda solo la app y las fuentes, nunca respuestas de Supabase. No hay
+  pedidos ni cobros sin conexión.
+- `components/AppStatus.tsx`: aviso de sin conexión y de versión nueva; ninguna pestaña se recarga sin que la persona lo pida.
+- Las pruebas de punta a punta bloquean el service worker, salvo `e2e/pwa.spec.ts`.
+- **Falta publicar con HTTPS**, con `index.html` en todas las rutas, para instalarla en celulares y tablets.
