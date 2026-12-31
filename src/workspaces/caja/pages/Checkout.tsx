@@ -3,8 +3,11 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { Badge, buttonClass, cardClass, EmptyState, ErrorState, figureClass, labelClass, LoadingState, PageHeader } from '../../../components/ui';
 import { useAuth } from '../../../context/auth-context';
+import { CancelLine } from '../../../features/orders/CancelLine';
+import { AddCharge } from '../../../features/orders/AddCharge';
 import { CancelOrder } from '../../../features/orders/CancelOrder';
 import { SentItemsList } from '../../../features/orders/components/SentItemsList';
+import type { LineView } from '../../../features/orders/model';
 import { useMarkOrderSeen } from '../../../features/orders/seen';
 import { chargeBlocker, waitStart } from '../../../features/payments/model';
 import { PaymentForm } from '../../../features/payments/PaymentForm';
@@ -30,6 +33,7 @@ function OrderCheckout({ orderId }: { orderId: string }) {
   const checkout = useResource(tenantId ? `${tenantId}:${orderId}` : null, signal => fetchCheckout(tenantId!, orderId, signal), { refreshMs: 15_000, live: true });
   const [receipt, setReceipt] = useState<{ payment: Settlement; method: PaymentMethod; table: string } | null>(null);
   const [cancelled, setCancelled] = useState('');
+  const [cancelling, setCancelling] = useState<LineView | null>(null);
   const data = checkout.data;
   useMarkOrderSeen(user?.id, data?.row ?? null);
 
@@ -68,10 +72,12 @@ function OrderCheckout({ orderId }: { orderId: string }) {
     <div className="grid items-start gap-stack lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
       <div className="flex min-w-0 flex-col gap-stack">
         <section aria-label="Detalle del pedido" className="flex flex-col gap-stack">
-          <SentItemsList lines={lines} saving={false} includePending />
+          <SentItemsList lines={lines} saving={false} includePending onCancel={tenantId && hasPermission(profile?.role, 'cancelSentItems') ? setCancelling : undefined} />
+          {cancelling && <CancelLine line={cancelling} onClose={() => setCancelling(null)} onCancelled={() => { checkout.reload(); shift.reload(); }} />}
           <p className={`${cardClass} m-0 flex items-baseline justify-between gap-4 px-pad py-3`}><span className="font-bold">Subtotal</span><span className={`${figureClass} text-figure`}>{money.format(order.subtotal)}</span></p>
         </section>
         <section aria-label="Otras acciones" className="flex flex-wrap gap-2">
+          {hasPermission(profile?.role, 'collectPayments') && <AddCharge orderId={order.id} onAdded={() => { checkout.reload(); shift.reload(); }} />}
           <OrderPrint orderId={order.id} label="Imprimir cuenta" className={buttonClass('secondary')} />
           {salonTable && <Link to={salonTable} className={buttonClass('secondary')}>Ver mesa</Link>}
           {tenantId && hasPermission(profile?.role, 'cancelOrders') && <CancelOrder tenantId={tenantId} orderId={order.id} tableNumber={tableNumber} onCancelled={message => { setCancelled(message); shift.reload(); }} />}

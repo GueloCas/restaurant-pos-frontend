@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Modal } from '../../components/Modal';
-import { Badge, Button, cardClass, Chips, EmptyState, ErrorState, Field, fieldClass, LoadingState, Notice, PageHeader } from '../../components/ui';
+import { Badge, Button, cardClass, Chips, EmptyState, ErrorState, Field, fieldClass, LoadingState, Notice, PageHeader, SearchField } from '../../components/ui';
 import { useAuth } from '../../context/auth-context';
 import { hasPermission, roleLabels, type Role } from '../../lib/permissions';
 import { supabase } from '../../lib/supabase';
@@ -79,7 +79,7 @@ export function StaffPage() {
         : !staff.data ? <LoadingState>Cargando equipo…</LoadingState>
           : <>
             <div className="flex flex-col gap-2 md:flex-row md:items-end">
-              <Field label="Buscar por nombre" className="md:w-72"><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Nombre del empleado" className={fieldClass} /></Field>
+              <Field label="Buscar por nombre" className="md:w-72"><SearchField label="Buscar por nombre" placeholder="Nombre del empleado" value={search} onChange={setSearch} /></Field>
               <Chips<RoleFilter> label="Rol" value={role} onChange={setRole} items={[{ value: 'ALL', label: 'Todos' }, ...(Object.entries(roleLabels) as [Role, string][]).map(([value, label]) => ({ value, label }))]} />
             </div>
             {!visible.length ? <EmptyState title="No hay empleados que coincidan" description="Prueba con otro nombre o cambia el rol." />

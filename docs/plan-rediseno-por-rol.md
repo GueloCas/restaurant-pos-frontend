@@ -1139,3 +1139,10 @@ archivos de `supabase/rollbacks/` (`20261211010000_…` y luego `20261209010000_
 - `components/AppStatus.tsx`: aviso de sin conexión y de versión nueva; ninguna pestaña se recarga sin que la persona lo pida.
 - Las pruebas de punta a punta bloquean el service worker, salvo `e2e/pwa.spec.ts`.
 - **Falta publicar con HTTPS**, con `index.html` en todas las rutas, para instalarla en celulares y tablets.
+
+**Ajustes de Caja y Salón (después de la fase 7)**
+- Las líneas iguales se muestran sumadas (pedido, cobro y cuenta); las comandas siguen separadas por envío.
+- Anular y servir por unidades dividen la línea (`split_from`); `open_orders_board` cuenta unidades, no filas.
+- Cargo manual (`order_items.product_id` puede ser null): admin, cajero y el mesero en sus mesas, con comanda opcional.
+- La cuenta impresa suma la propina sugerida (10 %) y el cobro parte con ella elegida.
+- **Aplicar en producción** (con confirmación), después de las anteriores: `20261231010000`, `20261231020000` y `20261231030000`.

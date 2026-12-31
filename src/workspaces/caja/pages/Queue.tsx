@@ -74,10 +74,10 @@ function QueueRow({ order, changed }: { order: BoardOrder; changed: boolean }) {
       {blocker && <Badge tone="danger">{chargeBlockerLabels[blocker]}</Badge>}
     </span>
     <span className={`${figureClass} text-right text-figure`}>{money.format(order.total_amount)}</span>
-    <span className="order-3 col-span-3 flex flex-wrap gap-2 xl:order-none xl:col-span-1 xl:flex-nowrap">
-      {hasLines && <OrderPrint orderId={order.order_id} label="Imprimir cuenta" className={buttonClass('secondary', 'lg', 'flex-1 whitespace-nowrap')} />}
+    <span className="order-3 col-span-3 grid grid-cols-2 gap-2 xl:order-none xl:col-span-1">
+      {hasLines && <OrderPrint orderId={order.order_id} label="Imprimir cuenta" className={buttonClass('secondary', 'lg', 'whitespace-nowrap px-2!')} />}
       {/* El verde es solo para lo que se puede cobrar; lo demás se revisa. */}
-      <Link to={`/caja/cobro/${order.order_id}`} aria-label={`${blocker ? 'Revisar' : 'Cobrar'} mesa ${order.table_number}`} className={buttonClass(blocker ? 'secondary' : 'go', 'lg', 'flex-1')}>{blocker ? 'Revisar' : 'Cobrar'}</Link>
+      <Link to={`/caja/cobro/${order.order_id}`} aria-label={`${blocker ? 'Revisar' : 'Cobrar'} mesa ${order.table_number}`} className={buttonClass(blocker ? 'secondary' : 'go', 'lg', 'col-start-2 px-2!')}>{blocker ? 'Revisar' : 'Cobrar'}</Link>
     </span>
   </div>;
 }

@@ -68,6 +68,24 @@ export interface LineView {
   notes: string | null;
   status: string;
   cancelled: boolean;
+  /** Líneas de la base que se muestran juntas en esta (ver groupLines). */
+  parts?: LineView[];
+}
+
+/**
+ * Para mostrar: junta las líneas iguales (mismo producto, opciones, nota, precio y estado) aunque se hayan enviado por
+ * separado. En la base siguen aparte, porque cada envío tiene su comanda.
+ */
+export function groupLines(lines: LineView[]): LineView[] {
+  const groups = new Map<string, LineView>();
+  for (const line of lines) {
+    const extras = line.extras.map(extra => `${extra.name}:${extra.extra_price}`).sort();
+    const key = JSON.stringify([line.name, line.status, line.cancelled, line.notes, line.total / line.quantity, extras]);
+    const group = groups.get(key);
+    if (group) groups.set(key, { ...group, quantity: group.quantity + line.quantity, total: group.total + line.total, parts: [...(group.parts ?? [group]), line] });
+    else groups.set(key, line);
+  }
+  return [...groups.values()];
 }
 
 export function lineViews(lines: OrderLine[], extras: Extra[], products: { id: string; name: string }[]): LineView[] {
@@ -75,7 +93,7 @@ export function lineViews(lines: OrderLine[], extras: Extra[], products: { id: s
     const own = extras.filter(extra => extra.order_item_id === line.id);
     return {
       id: line.id,
-      name: products.find(product => product.id === line.product_id)?.name ?? 'Producto',
+      name: line.custom_name ?? products.find(product => product.id === line.product_id)?.name ?? 'Producto',
       quantity: line.quantity,
       total: line.quantity * (line.unit_price + own.reduce((sum, extra) => sum + extra.extra_price, 0)),
       extras: own,
@@ -98,8 +116,10 @@ export type OrderAction = 'open' | 'add' | 'change' | 'send' | 'serve';
 export function orderError(action: OrderAction, error: unknown): string {
   const row = typeof error === 'object' && error !== null ? error as Record<string, unknown> : {};
   const message = String(row.message ?? '');
+  if (message.includes('LINE_CHANGED')) return 'El producto ya cambió. Cierra y revisa el pedido antes de reintentar.';
   if (message.includes('TABLE_NOT_AVAILABLE')) return 'La mesa ya no está disponible. Actualiza el salón para revisar su estado.';
   if (message.includes('MODIFIER_UNAVAILABLE')) return 'Una de las opciones elegidas ya no está disponible. Elige otra.';
+  if (message.includes('Product is not available')) return 'El producto se agotó. Elige otro.';
   if (message.includes('PRODUCT_UNAVAILABLE')) return action === 'send' ? 'Hay un producto agotado entre los pendientes. Quítalo para enviar el resto.' : 'El producto se agotó. Elige otro.';
   if (message.includes('INVALID_SELECTION')) return 'Las opciones del producto cambiaron. Vuelve a elegirlas.';
   if (message.includes('PENDING_ITEMS_CHANGED')) return 'Los productos pendientes cambiaron. Revisa la lista y vuelve a enviar.';
@@ -123,6 +143,18 @@ export function visibleOrders(board: BoardOrder[], userId: string | undefined, a
 export function staleUnsent(board: BoardOrder[], now: Date = new Date()) {
   return board.filter(order => order.items_pending > 0 && order.oldest_pending_at !== null
     && now.getTime() - new Date(order.oldest_pending_at).getTime() > unsentAlertMinutes * 60_000);
+}
+
+/**
+ * Línea pendiente a la que se le puede sumar lo que se está agregando: mismo producto, mismas opciones y misma nota, sin
+ * pasar de 99. Lo ya enviado nunca se suma, para que la comanda nueva salga solo con lo agregado.
+ */
+export function mergeableLine<L extends { id: string; product_id: string | null; quantity: number; notes: string | null; status: string; cancelled_at: string | null }>(
+  lines: L[], extras: { order_item_id: string; modifier_id: string }[], productId: string, choice: { quantity: number; notes: string; modifierIds: string[] }): L | undefined {
+  const wanted = [...choice.modifierIds].sort().join();
+  return lines.find(line => line.product_id === productId && line.status === 'PENDING' && line.cancelled_at === null
+    && (line.notes ?? '') === choice.notes.trim() && line.quantity + choice.quantity <= 99
+    && extras.filter(extra => extra.order_item_id === line.id).map(extra => extra.modifier_id).sort().join() === wanted);
 }
 
 export const lineCount = (order: BoardOrder) => order.items_pending + order.items_sent + order.items_served;

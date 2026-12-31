@@ -6,14 +6,18 @@ import { fetchPrintableOrder } from './service';
 import { printItems, printItemTotal, printLabels, type PrintableOrder, type PrintScope } from './model';
 import './print.css';
 import { money, dateTime as date } from '../../lib/format';
+import { suggestedTip } from '../payments/model';
 
 function Receipt({ order, scope, preparedAt }: { order: PrintableOrder; scope: PrintScope; preparedAt: Date }) {
   const items = printItems(order, scope);
+  // Mientras el pedido no se cobra no hay propina registrada: la cuenta lleva la sugerida, ya sumada al total.
+  const suggested = order.status === 'OPEN' && order.tip === 0;
+  const tip = suggested ? suggestedTip(order.subtotal) : order.tip;
   return <article className="order-receipt">
     <header><p className="receipt-brand">restaurant-pos</p><h2>{printLabels[scope]}</h2><p className="receipt-table">Mesa {order.table_number}</p><p>{order.zone}</p><p>Pedido {order.id.slice(0, 8)}</p>{order.created_at && <p>Apertura: {date.format(new Date(order.created_at))}</p>}<p>Emitido: {date.format(preparedAt)}</p></header>
     <p className="receipt-notice">{order.status === 'CLOSED' ? 'PEDIDO CERRADO' : order.status === 'CANCELLED' ? 'PEDIDO ANULADO' : 'PEDIDO ABIERTO'} · COPIA MANUAL</p>
     <ul>{items.map(item => <li key={item.id}><div className="receipt-row"><strong>{item.quantity} × {item.name}</strong>{scope === 'ALL' && <span>{money.format(printItemTotal(item))}</span>}</div>{item.extras.map((extra, index) => <p className="receipt-extra" key={index}>+ {extra.name}{scope === 'ALL' && extra.extra_price > 0 ? ' (' + money.format(extra.extra_price) + ' c/u)' : ''}</p>)}{item.notes && <p className="receipt-notes">Nota: {item.notes}</p>}{item.status === 'PENDING' && <p className="receipt-pending">PENDIENTE DE ENVIAR</p>}</li>)}</ul>
-    {scope === 'ALL' && <dl className="receipt-totals"><div className="receipt-row"><dt>Consumo</dt><dd>{money.format(order.subtotal)}</dd></div><div className="receipt-row"><dt>Propina</dt><dd>{money.format(order.tip)}</dd></div><div className="receipt-row receipt-total"><dt>Total</dt><dd>{money.format(order.total)}</dd></div></dl>}
+    {scope === 'ALL' && <dl className="receipt-totals"><div className="receipt-row"><dt>Consumo</dt><dd>{money.format(order.subtotal)}</dd></div><div className="receipt-row"><dt>{suggested ? 'Propina sugerida (10%)' : 'Propina'}</dt><dd>{money.format(tip)}</dd></div><div className="receipt-row receipt-total"><dt>Total</dt><dd>{money.format(order.total + (suggested ? tip : 0))}</dd></div></dl>}
     <footer><p>{scope === 'ALL' ? 'Detalle del pedido · No es documento tributario' : 'Copia del pedido para ' + printLabels[scope].toLocaleLowerCase('es')}</p><p>Esta impresión no envía ni modifica las comandas.</p></footer>
   </article>;
 }

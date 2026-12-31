@@ -31,7 +31,8 @@ export function boardNotices(previous: BoardOrder[] | null, next: BoardOrder[], 
   for (const order of next) {
     const old = before.get(order.order_id);
     const add = (kind: NoticeKind, id: string, text: string) => { notices.push({ id, kind, orderId: order.order_id, tableId: order.table_id, text }); };
-    const sentId = `sent:${order.order_id}:${dispatchedLines(order)}`;
+    // Con el total: si se anula una línea y se envía otra, el conteo se repite pero sigue siendo un envío nuevo.
+    const sentId = `sent:${order.order_id}:${dispatchedLines(order)}:${order.total_amount}`;
     if (scope.space === 'caja') {
       const bill = order.bill_requested && !old?.bill_requested;
       const sent = dispatchedLines(order) > (old ? dispatchedLines(old) : 0) && (old !== undefined || !bill);

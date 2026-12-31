@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Button, cardClass, Chips, EmptyState, ErrorState, Field, figureClass, fieldClass, LoadingState, Notice, PageHeader, Switch, Tabs, tabPanelProps } from '../../../components/ui';
+import { Button, cardClass, Chips, EmptyState, ErrorState, Field, figureClass, fieldClass, LoadingState, Notice, PageHeader, Switch, Tabs, tabPanelProps, SearchField } from '../../../components/ui';
 import { useAuth } from '../../../context/auth-context';
 import { catalogError } from '../../../features/catalog/model';
 import { changeProductAvailability, fetchCatalog, type Catalog, type Product } from '../../../features/catalog/service';
@@ -70,7 +70,7 @@ function Products({ tenantId, catalog, reload, loading }: { tenantId: string; ca
     {notice && <Notice tone="success">{notice}</Notice>}
     {error && <Notice tone="danger">{error}</Notice>}
     <div className="flex flex-col gap-2 md:flex-row md:items-end">
-      <Field label="Buscar producto" className="md:w-72"><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Por ejemplo, hamburguesa" className={fieldClass} /></Field>
+      <Field label="Buscar producto" className="md:w-72"><SearchField label="Buscar producto" placeholder="Por ejemplo, hamburguesa" value={search} onChange={setSearch} /></Field>
       <Field label="Categoría" className="md:w-56"><select value={category} onChange={event => setCategory(event.target.value)} className={fieldClass}><option value="">Todas las categorías</option>{catalog.categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
       <Chips<Filter> label="Productos a mostrar" value={filter} onChange={setFilter} items={[{ value: 'all', label: 'Todos' }, { value: 'out', label: `Solo agotados (${out})` }]} />
       <Button variant="primary" className="md:ml-auto" disabled={!catalog.categories.length || toggling !== null} onClick={() => { setNotice(''); setEditor({ kind: 'product' }); }}>Nuevo producto</Button>

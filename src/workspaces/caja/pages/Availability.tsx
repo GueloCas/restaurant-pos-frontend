@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Button, buttonClass, cardClass, Chips, EmptyState, ErrorState, fieldClass, LoadingState, PageHeader, Switch } from '../../../components/ui';
+import { Button, buttonClass, cardClass, Chips, EmptyState, ErrorState, LoadingState, PageHeader, Switch, SearchField } from '../../../components/ui';
 import { useAuth } from '../../../context/auth-context';
 import { catalogError } from '../../../features/catalog/model';
 import { changeProductAvailability, fetchCatalog, type Product } from '../../../features/catalog/service';
@@ -49,7 +49,7 @@ function Products() {
       : !data ? <LoadingState>Cargando productos…</LoadingState>
         : <>
           <div className="mb-stack flex flex-col gap-2 md:flex-row md:items-center">
-            <input type="search" aria-label="Buscar producto" placeholder="Buscar producto" value={search} onChange={event => setSearch(event.target.value)} className={`${fieldClass} md:max-w-sm`} />
+            <SearchField label="Buscar producto" placeholder="Buscar producto" value={search} onChange={setSearch} className="md:max-w-sm" />
             <Chips<Filter> label="Productos a mostrar" value={filter} onChange={setFilter} items={[{ value: 'all', label: 'Todos' }, { value: 'out', label: `Solo agotados (${out})` }]} />
           </div>
           {!visible.length ? <EmptyState title={filter === 'out' && !search ? 'No hay productos agotados' : 'No hay coincidencias'}

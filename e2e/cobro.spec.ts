@@ -46,6 +46,9 @@ test('cobra en efectivo con vuelto y el pedido sale de la cola', async ({ page }
   await expect(confirm).toBeDisabled();
 
   // Con menos efectivo del que corresponde no deja cobrar.
+  // El cobro parte con el 10 % elegido, igual que la cuenta impresa; el cliente puede no dejar propina.
+  await expect(payment.getByRole('button', { name: /^10 %/ })).toHaveAttribute('aria-pressed', 'true');
+  await payment.getByRole('button', { name: 'Sin propina' }).click();
   await payment.getByLabel('Efectivo recibido (CLP)').fill('10000');
   await expect(payment.getByText('El efectivo recibido no cubre el total.')).toBeVisible();
   await expect(confirm).toBeDisabled();

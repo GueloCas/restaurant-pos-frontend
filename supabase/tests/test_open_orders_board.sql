@@ -71,10 +71,10 @@ begin
  perform set_config('request.jwt.claim.sub',w2::text,true);
  select * into board from public.open_orders_board() b where b.order_id=o1;
  if board.waiter_id<>w or board.waiter_name<>'Mateo' or board.table_id<>tab1 or board.table_number<>'1' or board.zone<>'Salón' or board.table_status<>'OCCUPIED' or board.bill_requested then raise exception 'FAIL row data %',to_jsonb(board); end if;
- if board.items_pending<>1 or board.items_sent<>1 or board.items_served<>1 or board.oldest_pending_at is null then raise exception 'FAIL item counts %',to_jsonb(board); end if;
+ if board.items_pending<>1 or board.items_sent<>2 or board.items_served<>1 or board.oldest_pending_at is null then raise exception 'FAIL item counts %',to_jsonb(board); end if;
  if board.subtotal<>400 or board.total_amount<>400 then raise exception 'FAIL totals %',to_jsonb(board); end if;
  select * into board from public.open_orders_board() b where b.order_id=o2;
- if board.items_pending<>0 or board.items_sent<>1 or board.oldest_pending_at is not null or board.total_amount<>300 then raise exception 'FAIL second row %',to_jsonb(board); end if;
+ if board.items_pending<>0 or board.items_sent<>3 or board.oldest_pending_at is not null or board.total_amount<>300 then raise exception 'FAIL second row %',to_jsonb(board); end if;
  report:=report||jsonb_build_array('waiter sees another waiter name, line counts by status without cancelled lines, and totals');
 
  perform set_config('request.jwt.claim.sub',f::text,true);

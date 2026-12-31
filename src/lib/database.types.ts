@@ -422,11 +422,14 @@ export type Database = {
           cancelled_at: string | null
           cancelled_by: string | null
           created_at: string | null
+          custom_destination: string | null
+          custom_name: string | null
           id: string
           notes: string | null
           order_id: string
-          product_id: string
+          product_id: string | null
           quantity: number
+          split_from: string | null
           status: string
           tenant_id: string
           unit_price: number
@@ -437,11 +440,14 @@ export type Database = {
           cancelled_at?: string | null
           cancelled_by?: string | null
           created_at?: string | null
+          custom_destination?: string | null
+          custom_name?: string | null
           id?: string
           notes?: string | null
           order_id: string
           product_id: string
           quantity: number
+          split_from?: string | null
           status?: string
           tenant_id: string
           unit_price: number
@@ -451,11 +457,14 @@ export type Database = {
           cancelled_at?: string | null
           cancelled_by?: string | null
           created_at?: string | null
+          custom_destination?: string | null
+          custom_name?: string | null
           id?: string
           notes?: string | null
           order_id?: string
-          product_id?: string
+          product_id?: string | null
           quantity?: number
+          split_from?: string | null
           status?: string
           tenant_id?: string
           unit_price?: number
@@ -998,6 +1007,9 @@ export type Database = {
           zone: string
         }[]
       }
+      cancel_order_item_units: { Args: { p_item_id: string; p_units: number; p_expected_quantity: number; p_reason: string }; Returns: undefined }
+      add_custom_charge: { Args: { p_order_id: string; p_item_id: string; p_name: string; p_price: number; p_quantity: number; p_destination: string }; Returns: undefined }
+      serve_order_item_units: { Args: { p_item_id: string; p_units: number; p_expected_quantity: number }; Returns: undefined }
       mark_print_job_printed: { Args: { p_job_id: string }; Returns: undefined }
       open_table_order: { Args: { p_table_id: string }; Returns: string }
       order_print_data: { Args: { p_order_id: string }; Returns: Json }

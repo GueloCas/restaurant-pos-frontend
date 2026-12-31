@@ -60,11 +60,12 @@ function TicketCard({ ticket, sender, disabled, onPrint }: { ticket: Ticket; sen
   return <article aria-label={`${destination}, mesa ${ticket.tableNumber}`} className={`${cardClass} flex h-full flex-col gap-2 p-pad`}>
     <div className="flex items-start justify-between gap-2">
       <h3 className={`${figureClass} m-0 break-words text-figure`}>Mesa {ticket.tableNumber} · {destination}</h3>
-      {ticket.cancelled ? <Badge tone="danger">Pedido anulado</Badge> : waiting && <Badge tone="attention">Por imprimir</Badge>}
+      {ticket.cancelled ? <Badge tone="danger">Anulada</Badge> : waiting && <Badge tone="attention">Por imprimir</Badge>}
     </div>
     <p className="m-0 text-sm text-muted">{[ticket.zone, ticket.sentAt && time.format(new Date(ticket.sentAt)), sender].filter(Boolean).join(' · ')}</p>
     <ul className="m-0 flex list-none flex-col gap-1 p-0">{ticket.items.map(item => <li key={item.id} className="break-words">
-      <span className="font-semibold">{item.quantity} × {item.name}</span>
+      <span className={`font-semibold ${item.quantity ? '' : 'text-muted line-through'}`}>{item.quantity || item.cancelledUnits} × {item.name}</span>
+      {item.cancelledUnits > 0 && <span className="ml-2 text-sm font-bold text-danger">{item.quantity ? `${item.cancelledUnits} ${item.cancelledUnits === 1 ? 'anulado' : 'anulados'}` : 'Anulado'}</span>}
       {item.extras.length > 0 && <span className="block text-sm text-muted">{item.extras.join(', ')}</span>}
       {item.notes && <span className="block text-sm font-semibold">Nota: {item.notes}</span>}
     </li>)}</ul>

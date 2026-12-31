@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
 import type { Product } from '../../catalog/service';
 import { markOwnAction } from '../notices';
-import { orderError, type LineView, type OrderAction } from '../model';
-import { addOrderItem, changeQuantity, markItemServed, removePendingItem, sendOrderItems, type OrderLine } from '../service';
+import { mergeableLine, orderError, type LineView, type OrderAction } from '../model';
+import { addOrderItem, changeQuantity, serveOrderLine, removePendingItem, sendOrderItems, type Extra, type OrderLine } from '../service';
 import type { ItemChoice } from './ModifierSheet';
 import { newId } from '../../../lib/id';
 
@@ -10,7 +10,7 @@ import { newId } from '../../../lib/id';
  * Acciones sobre un pedido abierto, con un solo candado contra doble clic.
  * Agregar y enviar conservan su identificador mientras no se confirmen, así un reintento no duplica.
  */
-export function useOrderActions(tenantId: string, orderId: string, lines: OrderLine[], onDone: (message: string) => void) {
+export function useOrderActions(tenantId: string, orderId: string, lines: OrderLine[], extras: Extra[], onDone: (message: string) => void) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const busy = useRef(false);
@@ -30,6 +30,10 @@ export function useOrderActions(tenantId: string, orderId: string, lines: OrderL
     error,
     clearError: () => setError(''),
     add: (product: Product, choice: ItemChoice) => {
+      const success = `Agregado: ${choice.quantity} × ${product.name}.`;
+      // Si ya está pendiente con las mismas opciones y nota, se suma a esa línea.
+      const same = mergeableLine(lines, extras, product.id, choice);
+      if (same) return perform('add', () => changeQuantity(tenantId, orderId, same.id, same.quantity + choice.quantity, same.quantity), success);
       const fingerprint = JSON.stringify({ orderId, productId: product.id, ...choice });
       const previous = addAttempt.current;
       // Si el intento anterior ya aparece en el pedido, este es un producto nuevo.
@@ -39,11 +43,20 @@ export function useOrderActions(tenantId: string, orderId: string, lines: OrderL
       return perform('add', async () => {
         await addOrderItem({ orderId, productId: product.id, itemId, ...choice });
         addAttempt.current = null;
-      }, `Agregado: ${choice.quantity} × ${product.name}.`);
+      }, success);
     },
     setQuantity: (line: LineView, quantity: number) => perform('change', () => changeQuantity(tenantId, orderId, line.id, quantity), `${line.name}: cantidad ${quantity}.`),
     remove: (line: LineView) => perform('change', () => removePendingItem(tenantId, orderId, line.id), `${line.name} se quitó del pedido.`),
-    serve: (line: LineView) => perform('serve', () => markItemServed(tenantId, orderId, line.id), `${line.name} quedó como servido.`),
+    serve: (line: LineView, units: number) => perform('serve', async () => {
+      // Si la fila junta varios envíos, se sirve desde el más antiguo.
+      let left = units;
+      for (const part of line.parts ?? [line]) {
+        if (!left) break;
+        const taken = Math.min(left, part.quantity);
+        await serveOrderLine(part.id, taken, part.quantity);
+        left -= taken;
+      }
+    }, `Servido: ${units} × ${line.name}.`),
     send: (ids: string[]) => {
       if (!ids.length) return Promise.resolve(false);
       const sorted = [...ids].sort();

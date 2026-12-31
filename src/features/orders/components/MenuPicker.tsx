@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { SquarePen } from 'lucide-react';
-import { buttonClass, cardClass, Chips, EmptyState, fieldClass, figureClass } from '../../../components/ui';
+import { buttonClass, cardClass, Chips, EmptyState, figureClass, SearchField } from '../../../components/ui';
 import { money } from '../../../lib/format';
 import type { Catalog, Product } from '../../catalog/service';
 import { filterProducts } from '../model';
@@ -20,7 +20,7 @@ export function MenuPicker({ catalog, disabled = false, onSelect, onDetails, has
   const [category, setCategory] = useState('');
   const products = filterProducts(catalog.products, search, category);
   return <div className="flex min-w-0 flex-col gap-stack">
-    <input type="search" aria-label="Buscar en la carta" placeholder="Buscar en la carta" value={search} onChange={event => setSearch(event.target.value)} className={fieldClass} />
+    <SearchField label="Buscar en la carta" placeholder="Buscar en la carta" value={search} onChange={setSearch} />
     <Chips label="Categorías" value={category} onChange={setCategory} items={[{ value: '', label: 'Todas' }, ...catalog.categories.map(item => ({ value: item.id, label: item.name }))]} />
     {!products.length ? <EmptyState title="No hay productos con estos filtros" /> : <ul className={`${cardClass} m-0 list-none divide-y divide-border-soft p-0`}>{products.map(product => {
       const available = product.is_available === true;

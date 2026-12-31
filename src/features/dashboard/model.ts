@@ -83,6 +83,7 @@ export interface ActivitySummary {
   previous_status?: string;
   total?: number;
   product_name?: string;
+  custom?: boolean;
   quantity?: number;
   previous_quantity?: number;
   cancelled?: boolean;
@@ -152,6 +153,11 @@ function activityAction({ entity, operation, summary }: ActivityEvent): string {
       if (summary.status === 'CANCELLED') return `anuló el pedido de ${table}${reasonText(summary.reason)}`;
       break;
     case 'order_items':
+      // La parte anulada de una línea dividida llega como una línea nueva ya anulada.
+      if (operation === 'INSERT' && summary.cancelled) return `anuló ${line} de ${table}${reasonText(summary.reason)}`;
+      if (operation === 'INSERT' && summary.custom) return `agregó el cargo ${line} en ${table}`;
+      // Al servir parte de una línea, lo servido llega como una línea nueva.
+      if (operation === 'INSERT' && summary.status === 'SERVED') return `marcó como servido ${line} de ${table}`;
       if (operation === 'INSERT') return `agregó ${line} en ${table}`;
       if (operation === 'DELETE') return `quitó ${line} de ${table}`;
       if (summary.cancelled) return `anuló ${line} de ${table}${reasonText(summary.reason)}`;

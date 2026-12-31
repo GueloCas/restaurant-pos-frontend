@@ -18,7 +18,7 @@ interface Props {
 const staleCodes = ['ORDER_CHANGED', 'ORDER_NOT_OPEN', 'UNSENT_ITEMS', 'EMPTY_ORDER', 'NO_OPEN_CASH_SHIFT'];
 
 export function PaymentForm({ orderId, subtotal, currentTip, paid, onSettled, onStale }: Props) {
-  const [tipMode, setTipMode] = useState<TipMode>(currentTip > 0 ? 'custom' : 'none');
+  const [tipMode, setTipMode] = useState<TipMode>(currentTip > 0 ? 'custom' : 'ten');
   const [customTip, setCustomTip] = useState(currentTip > 0 ? String(currentTip) : '');
   const [method, setMethod] = useState<PaymentMethod>('CASH');
   const [received, setReceived] = useState('');

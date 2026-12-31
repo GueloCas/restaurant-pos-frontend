@@ -5,15 +5,17 @@ import { ArrowLeft, RefreshCw } from 'lucide-react';
 import { Badge, Button, buttonClass, cardClass, EmptyState, ErrorState, figureClass, LoadingState, tabPanelProps, Tabs } from '../../../components/ui';
 import { useAuth } from '../../../context/auth-context';
 import type { BoardOrder } from '../../../features/dashboard/model';
+import { CancelLine } from '../../../features/orders/CancelLine';
 import { CancelOrder } from '../../../features/orders/CancelOrder';
 import { AddProducts } from '../../../features/orders/components/AddProducts';
 import { PendingTray } from '../../../features/orders/components/PendingTray';
 import { SentItemsList } from '../../../features/orders/components/SentItemsList';
 import { useOrderActions } from '../../../features/orders/components/useOrderActions';
 import { DispatchHistory } from '../../../features/orders/DispatchHistory';
-import { canEditOrder, isUuid, lineViews, orderError, pendingLines } from '../../../features/orders/model';
+import { canEditOrder, isUuid, lineViews, orderError, pendingLines, type LineView } from '../../../features/orders/model';
 import { useMarkOrderSeen } from '../../../features/orders/seen';
 import { markOwnAction } from '../../../features/orders/notices';
+import { AddCharge } from '../../../features/orders/AddCharge';
 import { fetchOpenOrdersBoard, fetchOrderEditor, openTableOrder } from '../../../features/orders/service';
 import { paymentError } from '../../../features/payments/model';
 import { requestBill } from '../../../features/payments/service';
@@ -123,7 +125,8 @@ function ActiveOrderView({ tenantId, table, order, row, editor, refreshing, noti
   const [billing, setBilling] = useState(false);
   const [billError, setBillError] = useState('');
   const billBusy = useRef(false);
-  const actions = useOrderActions(tenantId, order.id, editor.lines, onDone);
+  const [cancelling, setCancelling] = useState<LineView | null>(null);
+  const actions = useOrderActions(tenantId, order.id, editor.lines, editor.extras, onDone);
   const canEdit = canEditOrder({ own: hasPermission(profile?.role, 'editOwnOrders'), others: hasPermission(profile?.role, 'editOtherOrders') }, user?.id, order.waiter_id);
   const lines = lineViews(editor.lines, editor.extras, editor.catalog.products);
   const pending = pendingLines(lines);
@@ -144,8 +147,10 @@ function ActiveOrderView({ tenantId, table, order, row, editor, refreshing, noti
   };
 
   const summary = <>
-    <SentItemsList lines={lines} saving={saving} includePending={!canEdit} onServe={canEdit ? line => run(() => actions.serve(line)) : undefined} />
+    <SentItemsList lines={lines} saving={saving} includePending={!canEdit} onServe={canEdit ? (line, units) => run(() => actions.serve(line, units)) : undefined} onCancel={hasPermission(profile?.role, 'cancelSentItems') ? setCancelling : undefined} />
+    {cancelling && <CancelLine line={cancelling} onClose={() => setCancelling(null)} onCancelled={onDone} />}
     <section aria-label="Acciones del pedido" className="flex flex-col gap-2">
+      {canEdit && <AddCharge orderId={order.id} onAdded={() => onDone('Cargo agregado.')} />}
       {canEdit && hasPermission(profile?.role, 'requestBill') && <>
         <Button variant="primary" size="lg" disabled={saving || billRequested || blocked !== ''} onClick={askForBill}>{billing ? 'Solicitando…' : billRequested ? 'Cuenta solicitada' : 'Solicitar cuenta'}</Button>
         {!billRequested && blocked && <p className="m-0 text-sm text-muted">{blocked}</p>}
@@ -174,7 +179,7 @@ function ActiveOrderView({ tenantId, table, order, row, editor, refreshing, noti
       <p role="status" className="m-0 rounded-2xl bg-info-soft p-pad text-info">Pedido de {row?.waiter_name ?? 'otra persona'}: puedes consultarlo, pero no modificarlo.</p>
       {summary}
     </> : <div>
-      <Tabs<Tab> id={tabsId} label="Secciones del pedido" value={tab} onChange={setTab} items={[{ value: 'carta', label: 'Carta' }, { value: 'pedido', label: `Pedido (${active.length})` }]} />
+      <Tabs<Tab> id={tabsId} label="Secciones del pedido" value={tab} onChange={setTab} items={[{ value: 'carta', label: 'Carta' }, { value: 'pedido', label: `Pedido (${active.reduce((sum, line) => sum + line.quantity, 0)})` }]} />
       <div {...tabPanelProps(tabsId, tab)} className="flex flex-col gap-stack">
         {tab === 'carta' ? <AddProducts data={editor} actions={{ ...actions, add: (product, choice) => { onNotice(''); setBillError(''); return actions.add(product, choice); } }} disabled={saving} /> : summary}
       </div>

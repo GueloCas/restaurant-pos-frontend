@@ -30,7 +30,7 @@ export function TicketPrint({ tickets, onDone }: { tickets: Ticket[]; onDone: (o
       {ticket.sentAt && <p>Enviado: {dateTime.format(new Date(ticket.sentAt))}</p>}
       <p>Comanda {ticket.id.slice(0, 8)}</p>
     </header>
-    <ul>{ticket.items.map(item => <li key={item.id}>
+    <ul>{ticket.items.filter(item => item.quantity > 0).map(item => <li key={item.id}>
       <strong>{item.quantity} × {item.name}</strong>
       {item.extras.map((extra, index) => <p className="receipt-extra" key={index}>+ {extra}</p>)}
       {item.notes && <p className="receipt-notes">Nota: {item.notes}</p>}

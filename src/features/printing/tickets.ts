@@ -2,7 +2,7 @@
 export type TicketDestination = 'KITCHEN' | 'BAR';
 export const destinationLabels: Record<TicketDestination, string> = { KITCHEN: 'Cocina', BAR: 'Barra' };
 
-export interface TicketItem { id: string; name: string; quantity: number; notes: string | null; extras: string[] }
+export interface TicketItem { id: string; name: string; quantity: number; notes: string | null; extras: string[]; cancelledUnits: number }
 export interface Ticket {
   id: string;
   orderId: string | null;
@@ -13,7 +13,7 @@ export interface Ticket {
   sentBy: string | null;
   items: TicketItem[];
   printed: boolean;
-  /** El pedido se anuló después del envío: ya no hay que prepararlo. */
+  /** El pedido, o todo lo de esta comanda, se anuló después del envío: ya no hay que prepararlo. */
   cancelled: boolean;
 }
 
@@ -27,22 +27,24 @@ const text = (value: unknown) => typeof value === 'string' ? value : '';
 const list = (value: unknown) => Array.isArray(value) ? value : [];
 
 /** Lee lo que la base guardó al enviar. Devuelve null si la fila no es una comanda de cocina o barra con productos. */
-export function toTicket(row: TicketRow): Ticket | null {
+/** `remaining` es la cantidad vigente de las líneas que hoy difieren de lo enviado (0 si se anuló completa). */
+export function toTicket(row: TicketRow, remaining: ReadonlyMap<string, number> = new Map()): Ticket | null {
   const payload = record(row.payload);
   if (!payload || (row.destination !== 'KITCHEN' && row.destination !== 'BAR')) return null;
   const items = list(payload.items).flatMap((value): TicketItem[] => {
     const item = record(value);
     if (!item || typeof item.quantity !== 'number') return [];
     return [{
-      id: text(item.id), name: text(item.name) || 'Producto', quantity: item.quantity, notes: text(item.notes).trim() || null,
+      id: text(item.id), name: text(item.name) || 'Producto', quantity: Math.min(item.quantity, remaining.get(text(item.id)) ?? item.quantity), notes: text(item.notes).trim() || null,
       extras: list(item.modifiers).map(extra => text(record(extra)?.name)).filter(Boolean),
+      cancelledUnits: Math.max(item.quantity - (remaining.get(text(item.id)) ?? item.quantity), 0),
     }];
   });
   if (!items.length) return null;
   return {
     id: row.id, orderId: row.order_id, destination: row.destination, tableNumber: text(payload.table_number), zone: text(payload.zone),
     sentAt: text(payload.sent_at) || row.created_at || '', sentBy: text(payload.sent_by) || null, items,
-    printed: row.status === 'PRINTED', cancelled: row.orders?.status === 'CANCELLED',
+    printed: row.status === 'PRINTED', cancelled: row.orders?.status === 'CANCELLED' || items.every(item => item.quantity === 0),
   };
 }
 

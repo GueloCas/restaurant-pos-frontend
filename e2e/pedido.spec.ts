@@ -33,6 +33,20 @@ test('el mesero toma un pedido: abre la mesa, agrega, envía, sirve y pide la cu
   await add.click();
   await expect(sheet).toBeHidden();
 
+  // Al cerrar la hoja, el foco no queda en el panel de la carta.
+  await expect(page.getByRole('tabpanel')).not.toBeFocused();
+  await expect(page.getByRole('tabpanel')).not.toHaveAttribute('tabindex');
+
+  // La X del buscador aparece solo con texto, y lo borra.
+  const search = page.getByRole('searchbox', { name: 'Buscar en la carta' });
+  const clear = page.getByRole('button', { name: 'Borrar búsqueda' });
+  await expect(clear).toHaveCount(0);
+  await search.fill('pesc');
+  await clear.click();
+  await expect(search).toHaveValue('');
+  await expect(search).toBeFocused();
+  await expect(clear).toHaveCount(0);
+
   const tray = page.getByRole('region', { name: 'Pendientes de enviar' });
   await expect(tray.getByText('3 por enviar')).toBeVisible();
   await expect(tray).toContainText(pesos(26400));
