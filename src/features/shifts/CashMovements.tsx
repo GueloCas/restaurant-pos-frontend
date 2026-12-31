@@ -7,6 +7,7 @@ import { useResource } from '../../lib/useResource';
 import { validPesos } from '../payments/model';
 import { shiftError } from './model';
 import { fetchMovements, recordMovement } from './service';
+import { newId } from '../../lib/id';
 
 type Kind = 'IN' | 'OUT';
 
@@ -26,7 +27,7 @@ export function MovementModal({ shiftId, expected, onClose, onSaved }: { shiftId
     if (lock.current || !valid || !confirmed) return;
     lock.current = true; setBusy(true); setError('');
     const fingerprint = JSON.stringify([shiftId, kind, value, reason.trim()]);
-    if (attempt.current?.fingerprint !== fingerprint) attempt.current = { id: crypto.randomUUID(), fingerprint };
+    if (attempt.current?.fingerprint !== fingerprint) attempt.current = { id: newId(), fingerprint };
     try { await recordMovement({ id: attempt.current.id, shiftId, kind, amount: value, reason, expected }); onSaved(); }
     catch (failure) { setError(shiftError(failure)); }
     finally { lock.current = false; setBusy(false); }

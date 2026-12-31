@@ -3,9 +3,10 @@ import { Modal } from '../../components/Modal';
 import { Button, Field, fieldClass, Notice } from '../../components/ui';
 import { saveDiningTable, type DiningTable } from './service';
 import { tableError, validTableFields } from './model';
+import { newId } from '../../lib/id';
 
 export function TableForm({ table, zones, onClose, onSaved }: { table?: DiningTable; zones: string[]; onClose: () => void; onSaved: () => void }) {
-  const [id] = useState(() => table?.id ?? crypto.randomUUID());
+  const [id] = useState(() => table?.id ?? newId());
   const [number, setNumber] = useState(table?.table_number ?? '');
   const [zone, setZone] = useState(table?.zone ?? zones.find(value => value === 'Salón') ?? zones[0] ?? 'Salón');
   const [saving, setSaving] = useState(false);
