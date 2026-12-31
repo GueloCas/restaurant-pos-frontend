@@ -63,6 +63,24 @@ test('the same change read twice gives the same id, so the list shows it only on
   assert.equal(list.add([two]).length, 0);
 });
 
+test('Caja is told when a table is opened and when there is a ticket to print', () => {
+  assert.deepEqual(boardNotices([], [order('7', { items_pending: 1 })], caja).map(notice => notice.text), ['Se abrió la mesa 7 (Mateo)']);
+  assert.deepEqual(boardNotices([], [order('7', { items_sent: 1 })], caja).map(notice => notice.kind), ['sent']);
+  const more = boardNotices([order('7', { items_sent: 1, items_pending: 1 })], [order('7', { items_sent: 2 })], caja);
+  assert.deepEqual(more.map(notice => notice.text), ['Mesa 7: comanda por imprimir']);
+  // Agregar sin enviar no avisa.
+  assert.deepEqual(boardNotices([order('7')], [order('7', { items_pending: 2 })], caja), []);
+  // El salón no recibe avisos de apertura.
+  assert.deepEqual(boardNotices([], [order('7')], salon), []);
+});
+
+test('a requested bill is not pushed out of the list by newer notices', () => {
+  const list = createNoticeList(2);
+  const notice = (id, kind) => ({ id, kind, orderId: id, tableId: id, text: id });
+  list.add([notice('a', 'bill'), notice('b', 'opened'), notice('c', 'sent')]);
+  assert.deepEqual(list.get().map(item => item.id), ['a', 'c']);
+});
+
 test('Salón is told only about sent orders of its own tables', () => {
   const before = [order('2', { items_pending: 2 }), order('3', { items_pending: 1, waiter_id: 'someone-else' })];
   const after = [order('2', { items_sent: 2 }), order('3', { items_sent: 1, waiter_id: 'someone-else' })];

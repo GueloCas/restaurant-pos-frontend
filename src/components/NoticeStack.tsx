@@ -16,12 +16,14 @@ function NoticeItem({ notice, space, onDismiss }: { notice: BoardNotice; space: 
     return () => clearTimeout(timer);
   }, []);
   const bill = notice.kind === 'bill';
+  const action = space === 'salon' ? { to: `/salon/mesas/${notice.tableId}`, label: 'Ver mesa', variant: 'secondary' as const }
+    : bill ? { to: `/caja/cobro/${notice.orderId}`, label: 'Cobrar', variant: 'go' as const }
+      : notice.kind === 'sent' ? { to: '/caja/comandas', label: 'Imprimir', variant: 'secondary' as const }
+        : { to: `/caja/cobro/${notice.orderId}`, label: 'Ver pedido', variant: 'secondary' as const };
   // En el celular se ve solo el aviso más nuevo (el último de la lista): al cerrarlo aparece el siguiente. Así la franja no tapa la lista.
   return <li className={`flex min-h-control items-center gap-2 rounded-2xl border p-2 pl-4 max-md:not-last:hidden ${bill ? 'border-attention bg-warning-soft text-warning' : 'border-border bg-info-soft text-info'}`}>
     <span className="min-w-0 flex-1 break-words font-semibold">{notice.text}</span>
-    {space === 'caja'
-      ? <Link to={`/caja/cobro/${notice.orderId}`} className={buttonClass('go', 'md', 'shrink-0')}>Cobrar<span className="sr-only"> mesa</span></Link>
-      : <Link to={`/salon/mesas/${notice.tableId}`} className={buttonClass('secondary', 'md', 'shrink-0')}>Ver mesa</Link>}
+    <Link to={action.to} className={buttonClass(action.variant, 'md', 'shrink-0')}>{action.label}{bill && <span className="sr-only"> mesa</span>}</Link>
     <button type="button" onClick={onDismiss} aria-label="Cerrar aviso" className="grid min-h-control min-w-control shrink-0 cursor-pointer place-items-center rounded-lg text-current hover:bg-surface/60"><X aria-hidden="true" className="size-5" /></button>
   </li>;
 }

@@ -70,6 +70,7 @@ const navigation: Record<Workspace, readonly NavItem[]> = {
   ],
   caja: [
     { label: 'Cobros', path: '/caja', permission: 'collectPayments', end: true, also: '/caja/cobro' },
+    { label: 'Comandas', path: '/caja/comandas', permission: 'collectPayments' },
     { label: 'Turno', path: '/caja/turno', permission: 'collectPayments' },
     { label: 'Ventas', path: '/caja/ventas', permission: 'viewSalesHistory' },
     { label: 'Agotados', path: '/caja/disponibilidad', permission: 'changeAvailability' },

@@ -288,7 +288,8 @@ test('el sonido de Caja viene apagado, se activa con un botón, se recuerda y av
     // Encendido, la cuenta siguiente suena.
     await bill('2');
     await expect(notice(page, 'La mesa 2 pidió la cuenta')).toBeVisible({ timeout: 20_000 });
-    await expect.poll(tones).toBe(2);
+    // Suena la comanda enviada o la cuenta (una o dos veces, según lleguen juntas o separadas).
+    await expect.poll(tones).toBeGreaterThanOrEqual(2);
 
     // Si el navegador lo bloquea hasta que la persona toque la pantalla, la app lo dice, y deja de decirlo después del toque.
     await page.evaluate(() => localStorage.setItem('test:audio-allowed', '0'));
@@ -303,7 +304,7 @@ test('el sonido de Caja viene apagado, se activa con un botón, se recuerda y av
     await expect(blockedWarning).toHaveCount(0);
     await bill('4');
     await expect(notice(page, 'La mesa 4 pidió la cuenta')).toBeVisible({ timeout: 20_000 });
-    await expect.poll(tones).toBe(2);
+    await expect.poll(tones).toBeGreaterThanOrEqual(2);
 
     // Apagarlo lo recuerda también.
     await sound.click();

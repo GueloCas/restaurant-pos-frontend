@@ -62,7 +62,7 @@ test('navigation per workspace stays inside the workspace', () => {
   const paths = (space, role) => navFor(space, role).map(item => item.path);
   assert.deepEqual(paths('admin', 'ADMIN'), ['/admin', '/admin/salon', '/admin/carta', '/admin/equipo', '/admin/ventas', '/admin/configuracion']);
   for (const role of roles) assert.deepEqual(paths('salon', role), ['/salon', '/salon/mesas', '/salon/carta']);
-  for (const role of ['ADMIN', 'CASHIER']) assert.deepEqual(paths('caja', role), ['/caja', '/caja/turno', '/caja/ventas', '/caja/disponibilidad']);
+  for (const role of ['ADMIN', 'CASHIER']) assert.deepEqual(paths('caja', role), ['/caja', '/caja/comandas', '/caja/turno', '/caja/ventas', '/caja/disponibilidad']);
 });
 
 test('old routes redirect according to role', () => {

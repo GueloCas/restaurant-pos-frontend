@@ -2,7 +2,7 @@
 // tests/notices.test.mjs; la pantalla solo decide dónde mostrarlos.
 import type { BoardOrder } from '../dashboard/model';
 
-export type NoticeKind = 'bill' | 'sent';
+export type NoticeKind = 'bill' | 'sent' | 'opened';
 export type NoticeSpace = 'caja' | 'salon';
 
 export interface BoardNotice {
@@ -20,7 +20,8 @@ export const dispatchedLines = (order: BoardOrder) => order.items_sent + order.i
 /**
  * Avisos entre dos lecturas del tablero.
  * - Sin lectura anterior (la primera carga) no hay avisos.
- * - Caja: una cuenta que antes no estaba pedida ("La mesa 4 pidió la cuenta").
+ * - Caja: una mesa abierta, productos enviados (hay comanda por imprimir) y una cuenta pedida. De un pedido que aparece
+ *   por primera vez sale un solo aviso, el más urgente: cuenta, comanda o apertura.
  * - Salón: un pedido de una mesa que atiende `userId` con más líneas enviadas ("Pedido de la mesa 2 enviado").
  */
 export function boardNotices(previous: BoardOrder[] | null, next: BoardOrder[], scope: { space: NoticeSpace; userId: string | undefined }): BoardNotice[] {
@@ -29,12 +30,16 @@ export function boardNotices(previous: BoardOrder[] | null, next: BoardOrder[], 
   const notices: BoardNotice[] = [];
   for (const order of next) {
     const old = before.get(order.order_id);
+    const add = (kind: NoticeKind, id: string, text: string) => { notices.push({ id, kind, orderId: order.order_id, tableId: order.table_id, text }); };
+    const sentId = `sent:${order.order_id}:${dispatchedLines(order)}`;
     if (scope.space === 'caja') {
-      if (order.bill_requested && !old?.bill_requested) {
-        notices.push({ id: `bill:${order.order_id}:${order.bill_requested_at ?? ''}`, kind: 'bill', orderId: order.order_id, tableId: order.table_id, text: `La mesa ${order.table_number} pidió la cuenta` });
-      }
+      const bill = order.bill_requested && !old?.bill_requested;
+      const sent = dispatchedLines(order) > (old ? dispatchedLines(old) : 0) && (old !== undefined || !bill);
+      if (sent) add('sent', sentId, `Mesa ${order.table_number}: comanda por imprimir`);
+      if (bill) add('bill', `bill:${order.order_id}:${order.bill_requested_at ?? ''}`, `La mesa ${order.table_number} pidió la cuenta`);
+      if (!old && !bill && !sent) add('opened', `opened:${order.order_id}`, `Se abrió la mesa ${order.table_number}${order.waiter_name ? ` (${order.waiter_name})` : ''}`);
     } else if (scope.userId && order.waiter_id === scope.userId && old && dispatchedLines(order) > dispatchedLines(old)) {
-      notices.push({ id: `sent:${order.order_id}:${dispatchedLines(order)}`, kind: 'sent', orderId: order.order_id, tableId: order.table_id, text: `Pedido de la mesa ${order.table_number} enviado` });
+      add('sent', sentId, `Pedido de la mesa ${order.table_number} enviado`);
     }
   }
   return notices;
@@ -74,7 +79,7 @@ export function markOwnAction(kind: NoticeKind, orderId: string): () => void {
   return () => ownActions.unmark(kind, orderId);
 }
 
-/** Los avisos visibles. Un id ya mostrado no vuelve a entrar, y se conservan como mucho `limit` (los más nuevos). */
+/** Los avisos visibles. Un id ya mostrado no vuelve a entrar, y se conservan como mucho `limit` (los más nuevos; una cuenta pedida sale al final). */
 export interface NoticeList {
   add: (notices: BoardNotice[]) => BoardNotice[];
   dismiss: (id: string) => void;
@@ -92,7 +97,11 @@ export function createNoticeList(limit = 3): NoticeList {
     add(notices) {
       const fresh = notices.filter(notice => !everShown.has(notice.id));
       for (const notice of fresh) everShown.add(notice.id);
-      if (fresh.length) publish([...shown, ...fresh].slice(-limit));
+      if (fresh.length) {
+        const next = [...shown, ...fresh];
+        while (next.length > limit) next.splice(Math.max(next.findIndex(notice => notice.kind !== 'bill'), 0), 1);
+        publish(next);
+      }
       return fresh;
     },
     dismiss(id) { if (shown.some(notice => notice.id === id)) publish(shown.filter(notice => notice.id !== id)); },

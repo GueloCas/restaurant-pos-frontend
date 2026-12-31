@@ -28,7 +28,7 @@ export function useBoardNotices(space: NoticeSpace): { notices: readonly BoardNo
     const before = previous.current?.key === key ? previous.current.orders : null;
     previous.current = { key, orders };
     const fresh = list.add(boardNotices(before, orders, { space, userId }).filter(notice => !ownActions.take(notice.kind, notice.orderId)));
-    if (space === 'caja' && fresh.some(notice => notice.kind === 'bill')) chime.play();
+    if (space === 'caja' && fresh.some(notice => notice.kind !== 'opened')) chime.play();
   }, [board.data, key, list, space, userId]);
 
   useEffect(() => {

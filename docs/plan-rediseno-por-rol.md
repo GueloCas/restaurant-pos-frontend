@@ -1124,3 +1124,11 @@ archivos de `supabase/rollbacks/` (`20261211010000_…` y luego `20261209010000_
 - En Settings › Actions › General: "Workflow permissions" en "Read repository contents" (el workflow ya pide solo lectura) y, para PR
   de gente de fuera, "Require approval for first-time contributors" o más estricto.
 - Opcional: activar Dependabot alerts y security updates para que `npm audit` no vuelva a acumular avisos.
+
+**Comandas en Caja y más avisos (después de la fase 7B, rama `feature/comandas-caja`)**
+- Pantalla `/caja/comandas`: lee `print_jobs` de las últimas 24 horas (una comanda por envío y destino, solo con lo enviado esa vez),
+  imprime desde el navegador y marca como impresa con `mark_print_job_printed` (migración `20261230010000`, admin y cajero). El navegador no
+  informa si el diálogo se canceló: queda "Reimprimir". No hay impresión automática sin diálogo.
+- `RealtimeProvider` escucha también `print_jobs`.
+- Avisos de Caja: mesa abierta, comanda por imprimir y cuenta pedida (`features/orders/notices.ts`); la cuenta no se descarta por avisos nuevos.
+- **Aplicar en producción** (con confirmación): `20261230010000_mark_print_job_printed`, después de las dos pendientes y antes de publicar el frontend.

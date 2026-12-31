@@ -16,6 +16,7 @@ const AdminMenu = lazy(() => import('../workspaces/admin/pages/Menu').then(modul
 const AdminFloor = lazy(() => import('../workspaces/admin/pages/Floor').then(module => ({ default: module.Floor })));
 const Settings = lazy(() => import('../workspaces/admin/pages/Settings').then(module => ({ default: module.Settings })));
 const Queue = lazy(() => import('../workspaces/caja/pages/Queue').then(module => ({ default: module.Queue })));
+const Tickets = lazy(() => import('../workspaces/caja/pages/Tickets').then(module => ({ default: module.Tickets })));
 const ShiftSales = lazy(() => import('../workspaces/caja/pages/ShiftSales').then(module => ({ default: module.ShiftSales })));
 const Availability = lazy(() => import('../workspaces/caja/pages/Availability').then(module => ({ default: module.Availability })));
 const Checkout = lazy(() => import('../workspaces/caja/pages/Checkout').then(module => ({ default: module.Checkout })));
@@ -57,6 +58,7 @@ export const PageRouter = () => (
         <Route index element={<Queue />} />
         <Route path="cobro/:orderId" element={<Checkout />} />
       </Route>
+      <Route path="comandas" element={<Tickets />} />
       <Route path="turno" element={<Shift />} />
       <Route path="ventas" element={<ShiftSales />} />
       <Route path="disponibilidad" element={<Availability />} />

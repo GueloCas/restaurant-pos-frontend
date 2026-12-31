@@ -16,6 +16,7 @@
 .order-receipt .receipt-totals { margin: 3mm 0; break-inside: avoid; }
 .order-receipt .receipt-total { margin-top: 2mm; font-size: 15px; font-weight: bold; }
 .order-receipt footer { margin-top: 4mm; text-align: center; font-size: 10px; }
+.order-receipt + .order-receipt { break-before: page; }
 @media print {
   @page order-ticket { size: 80mm 297mm; margin: 4mm; }
   html:has(#order-print-root), body:has(#order-print-root) { min-width: 0 !important; min-height: 0 !important; background: white !important; overflow: visible !important; }
